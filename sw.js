@@ -1,12 +1,14 @@
 // Drzi stranku v telefone, aby fungovala aj bez signalu.
-const CACHE = 'sachove-ulohy-1795643832';
+const CACHE = 'sachove-ulohy-1796071930';
 const SUBORY = ['./', './index.html', './manifest.webmanifest',
                 './ikona-192.png', './ikona-512.png'];
 // Motor ma VLASTNU cache pomenovanu podla obsahu svojich suborov (od 8.10.2026, Stockfish 19
 // ma 1,8 MB): CACHE sa meni s kazdou generaciou a motor by sa inak stahoval po kazdom
 // nasadeni odznova. Novy motor = nove meno, stara cache sa pri aktivacii zmaze.
-const CACHE_MOTORA = 'sachove-motor-6b2fa89';
-const MOTOR = ['./stockfish.js', './stockfish.wasm'];
+const CACHE_MOTORA = 'sachove-motor-c9468b2';
+// otvorenia.json (30.11.2026) - vopred vypocitane hodnotenia, patria k motoru; meno cache
+// sa pocita aj z neho, takze novy subor otvoreni sa stiahne
+const MOTOR = ['./stockfish.js', './stockfish.wasm', './otvorenia.json'];
 const jeMotor = (url) => MOTOR.some((m) => url.endsWith(m.slice(1)));
 // Ulohy po pasmach (ulohy-1400.json, 8.11.2026) si uklada STRANKA do vlastnej pamate
 // (viď stahovanie uloh v index.html) - service worker ich necha tak. Keby ich ukladal do

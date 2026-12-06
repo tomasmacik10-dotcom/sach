@@ -1,11 +1,11 @@
 // Drzi stranku v telefone, aby fungovala aj bez signalu.
-const CACHE = 'sachove-ulohy-1796546538';
+const CACHE = 'sachove-ulohy-1796564305';
 const SUBORY = ['./', './index.html', './manifest.webmanifest',
                 './ikona-192.png', './ikona-512.png'];
 // Motor ma VLASTNU cache pomenovanu podla obsahu svojich suborov (od 8.10.2026, Stockfish 19
 // ma 1,8 MB): CACHE sa meni s kazdou generaciou a motor by sa inak stahoval po kazdom
 // nasadeni odznova. Novy motor = nove meno, stara cache sa pri aktivacii zmaze.
-const CACHE_MOTORA = 'sachove-motor-c9468b2';
+const CACHE_MOTORA = 'sachove-motor-cd530c1';
 // otvorenia.json (30.11.2026) - vopred vypocitane hodnotenia, patria k motoru; meno cache
 // sa pocita aj z neho, takze novy subor otvoreni sa stiahne
 const MOTOR = ['./stockfish.js', './stockfish.wasm', './otvorenia.json'];

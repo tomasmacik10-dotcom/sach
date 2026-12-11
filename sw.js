@@ -1,5 +1,5 @@
 // Drzi stranku v telefone, aby fungovala aj bez signalu.
-const CACHE = 'sachove-ulohy-1796577177';
+const CACHE = 'sachove-ulohy-1796969672';
 const SUBORY = ['./', './index.html', './manifest.webmanifest',
                 './ikona-192.png', './ikona-512.png'];
 // Motor ma VLASTNU cache pomenovanu podla obsahu svojich suborov (od 8.10.2026, Stockfish 19
@@ -10,6 +10,11 @@ const CACHE_MOTORA = 'sachove-motor-cd530c1';
 // sa pocita aj z neho, takze novy subor otvoreni sa stiahne
 const MOTOR = ['./stockfish.js', './stockfish.wasm', './otvorenia.json'];
 const jeMotor = (url) => MOTOR.some((m) => url.endsWith(m.slice(1)));
+// Koncovky (Trénovať koncovky, 11.12.2026, ~1 MB) - vlastna cache podla obsahu suboru ako
+// motor: nestahuju sa po kazdom nasadeni, len ked sa vyber zmeni.
+const CACHE_KONCOVIEK = 'sachove-koncovky-6be6b86';
+const KONCOVKY = './koncovky.json';
+const jeKoncovky = (url) => url.endsWith(KONCOVKY.slice(1));
 // Ulohy po pasmach (ulohy-1400.json, 8.11.2026) si uklada STRANKA do vlastnej pamate
 // (viď stahovanie uloh v index.html) - service worker ich necha tak. Keby ich ukladal do
 // CACHE, mal by telefon po kazdom nasadeni dalsiu kopiu ~50 MB. Pri aktivacii sa ich pamat
@@ -22,13 +27,15 @@ self.addEventListener('install', (e) => {
     caches.open(CACHE).then((c) => c.addAll(SUBORY)),
     caches.open(CACHE_MOTORA).then((c) => Promise.all(MOTOR.map((u) =>
       c.match(u).then((z) => z || c.add(u))))),
+    caches.open(CACHE_KONCOVIEK).then((c) => c.match(KONCOVKY).then((z) => z || c.add(KONCOVKY))),
   ]));
   self.skipWaiting();
 });
 
 self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys().then((mena) =>
-    Promise.all(mena.filter((m) => m !== CACHE && m !== CACHE_MOTORA && m !== CACHE_ULOH)
+    Promise.all(mena.filter((m) => m !== CACHE && m !== CACHE_MOTORA && m !== CACHE_ULOH
+                                   && m !== CACHE_KONCOVIEK)
                     .map((m) => caches.delete(m)))));
   self.clients.claim();
 });
@@ -42,9 +49,10 @@ const ulozit = (odpoved) => odpoved.ok && odpoved.status !== 206;
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;
   if (jeUloha(new URL(e.request.url).pathname)) return;     // ulohy si uklada stranka
-  // motor: najprv z pamate - jeho cache sa meni len s obsahom motora
-  if (jeMotor(new URL(e.request.url).pathname)) {
-    e.respondWith(caches.open(CACHE_MOTORA).then((c) => c.match(e.request).then((z) =>
+  // motor a koncovky: najprv z pamate - ich cache sa meni len s ich obsahom
+  const cesta = new URL(e.request.url).pathname;
+  if (jeMotor(cesta) || jeKoncovky(cesta)) {
+    e.respondWith(caches.open(jeMotor(cesta) ? CACHE_MOTORA : CACHE_KONCOVIEK).then((c) => c.match(e.request).then((z) =>
       z || fetch(e.request).then((odpoved) => {
         if (ulozit(odpoved)) c.put(e.request, odpoved.clone());
         return odpoved;

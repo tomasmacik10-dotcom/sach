@@ -1,5 +1,5 @@
 // Drzi stranku v telefone, aby fungovala aj bez signalu.
-const CACHE = 'sachove-ulohy-1796969672';
+const CACHE = 'sachove-ulohy-1797071566';
 const SUBORY = ['./', './index.html', './manifest.webmanifest',
                 './ikona-192.png', './ikona-512.png'];
 // Motor ma VLASTNU cache pomenovanu podla obsahu svojich suborov (od 8.10.2026, Stockfish 19
@@ -12,7 +12,7 @@ const MOTOR = ['./stockfish.js', './stockfish.wasm', './otvorenia.json'];
 const jeMotor = (url) => MOTOR.some((m) => url.endsWith(m.slice(1)));
 // Koncovky (Trénovať koncovky, 11.12.2026, ~1 MB) - vlastna cache podla obsahu suboru ako
 // motor: nestahuju sa po kazdom nasadeni, len ked sa vyber zmeni.
-const CACHE_KONCOVIEK = 'sachove-koncovky-6be6b86';
+const CACHE_KONCOVIEK = 'sachove-koncovky-5d39f18';
 const KONCOVKY = './koncovky.json';
 const jeKoncovky = (url) => url.endsWith(KONCOVKY.slice(1));
 // Ulohy po pasmach (ulohy-1400.json, 8.11.2026) si uklada STRANKA do vlastnej pamate

@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Meranie výpočtu na pozadí</title>
+<style>
+  body { font-family: system-ui, sans-serif; background: #2b2118; color: #eddab8; margin: 1rem; font-size: 15px; }
+  button { font: inherit; padding: .5rem .9rem; margin: .2rem .3rem .2rem 0; border-radius: .4rem;
+           border: 1px solid #eddab8; background: #3a2c20; color: #eddab8; }
+  button:disabled { opacity: .4; }
+  #stav { margin: .8rem 0; font-weight: 600; }
+  table { border-collapse: collapse; width: 100%; margin-top: .5rem; }
+  td, th { border-bottom: 1px solid #5a4636; padding: .3rem .2rem; text-align: left; font-size: 14px; }
+  .stal { color: #ff7b6b; } .pocital { color: #8fd18f; } .tlmene { opacity: .7; font-size: 13px; }
+</style>
+</head>
+<body>
+<h2>Meranie výpočtu na pozadí</h2>
+<p class="tlmene">Stránka počíta šachové pozície rovnako ako vyhodnotenie hry (4 motory, 300 000 uzlov
+na pozíciu) a zapisuje si, kedy počítala. Na tvoje hry ani úlohy nesiaha.</p>
+<p class="tlmene">Postup: Štart → nechaj počítať asi 30 s → prepni na inú appku na 2 minúty → vráť sa.
+Potom zhasni obrazovku na 2 minúty → rozsviet a vráť sa. Výsledok je v tabuľke dole
+(prežije aj zatvorenie stránky). Potom Skopírovať výsledok a vlož ho do četu.</p>
+<button id="start">Štart</button><button id="stop" disabled>Stop</button>
+<button id="kopiruj">Skopírovať výsledok</button><button id="vymaz">Vymazať záznam</button>
+<div id="stav"></div>
+<table><thead><tr><th>od</th><th>do</th><th>trvanie</th><th>čo</th></tr></thead><tbody id="tab"></tbody></table>
+<script>
+const KLUC = 'meranie-pozadia-v1';
+const POZICIE = [
+  'r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/3P1N2/PPP2PPP/RNBQK2R w KQkq - 3 5',
+  'r2q1rk1/pp2bppp/2n1pn2/3p4/2PP4/2N1PN2/PP3PPP/R1BQ1RK1 w - - 0 9',
+  'rnb1kbnr/p1p2ppp/2q1p3/1p6/2N1p3/3PB3/PPP2PPP/RN1QKB1R w KQkq - 0 7',
+  'r1b2r2/2k1b2p/1p2n3/pq2P3/5P2/1N2QBP1/P1PB2KP/1R4R1 b - - 0 1',
+  'r1bqk2r/pppp1ppp/2n2n2/4p3/1b2P3/2NP1N2/PPP2PPP/R1BQKB1R w KQkq - 1 5',
+  'k2r4/1p4b1/p6p/q1QB1pp1/8/1P2P1P1/5P1P/2R3K1 b - - 0 1',
+];
+const UZLY = 300000;
+const MOTOROV = Math.max(1, Math.min(4, navigator.hardwareConcurrency || 2));
+let zaz = nacitaj();
+let motory = [], bezi = false, srdce = null;
+
+function nacitaj() { try { return JSON.parse(localStorage.getItem(KLUC)) || { udalosti: [] }; } catch (e) { return { udalosti: [] }; } }
+function uloz() { try { localStorage.setItem(KLUC, JSON.stringify(zaz)); } catch (e) {} }
+function pridaj(typ, x) { zaz.udalosti.push(Object.assign({ t: Date.now(), typ }, x || {})); uloz(); }
+
+function spustiMotor(i) {
+  const w = new Worker('stockfish.js');
+  const m = { w, n: 0 };
+  let poz = i;
+  const dalsia = () => {
+    if (!bezi) return;
+    const fen = POZICIE[poz++ % POZICIE.length];
+    w.postMessage('ucinewgame'); w.postMessage('position fen ' + fen); w.postMessage('go nodes ' + UZLY);
+  };
+  w.onmessage = (e) => {
+    const l = e.data;
+    if (l === 'uciok') dalsia();
+    else if (typeof l === 'string' && l.startsWith('bestmove')) {
+      m.n++; pridaj('poz', { m: i }); dalsia();
+    }
+  };
+  w.postMessage('uci');
+  return m;
+}
+
+document.getElementById('start').onclick = () => {
+  if (bezi) return;
+  bezi = true; pridaj('start', { motorov: MOTOROV, jadra: navigator.hardwareConcurrency, ua: navigator.userAgent,
+    standalone: matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches });
+  for (let i = 0; i < MOTOROV; i++) motory.push(spustiMotor(i));
+  srdce = setInterval(() => pridaj('srdce'), 5000);
+  document.getElementById('start').disabled = true; document.getElementById('stop').disabled = false;
+  kresli();
+};
+document.getElementById('stop').onclick = () => {
+  bezi = false; clearInterval(srdce);
+  for (const m of motory) m.w.terminate(); motory = [];
+  pridaj('stop');
+  document.getElementById('start').disabled = false; document.getElementById('stop').disabled = true;
+  kresli();
+};
+document.getElementById('vymaz').onclick = () => { zaz = { udalosti: [] }; uloz(); kresli(); };
+document.getElementById('kopiruj').onclick = async () => {
+  const text = textVysledku();
+  try { await navigator.clipboard.writeText(text); document.getElementById('kopiruj').textContent = 'Skopírované'; }
+  catch (e) { prompt('Skopíruj:', text); }
+  setTimeout(() => document.getElementById('kopiruj').textContent = 'Skopírovať výsledok', 1500);
+};
+document.addEventListener('visibilitychange', () => { pridaj(document.hidden ? 'skryta' : 'viditelna'); kresli(); });
+addEventListener('pagehide', () => pridaj('pagehide'));
+addEventListener('freeze', () => pridaj('freeze'));
+addEventListener('resume', () => pridaj('resume'));
+
+const cas = (t) => new Date(t).toLocaleTimeString('sk-SK');
+// Useky: kedy pribudali pozicie (pocital) a kedy viac ako 10 s nie (stal)
+function useky() {
+  const out = [];
+  let zac = null, posl = null, n = 0;
+  const zavri = () => { if (zac !== null) out.push({ od: zac, do: posl, co: 'počítal', n }); zac = null; n = 0; };
+  for (const e of zaz.udalosti) {
+    if (e.typ === 'poz') {
+      if (posl !== null && e.t - posl > 10000) { zavri(); out.push({ od: posl, do: e.t, co: 'stál' }); }
+      if (zac === null) zac = posl !== null && e.t - posl <= 10000 ? posl : e.t;
+      posl = e.t; n++;
+    } else if (e.typ === 'start' || e.typ === 'stop') {
+      zavri(); posl = e.typ === 'start' ? e.t : null;
+      out.push({ od: e.t, do: null, co: e.typ });
+    } else if (NAZVY[e.typ]) out.push({ od: e.t, do: null, co: e.typ });
+  }
+  zavri();
+  return out.sort((a, b) => a.od - b.od);
+}
+const NAZVY = { start: 'Štart', stop: 'Stop', skryta: 'stránka skrytá', viditelna: 'stránka znova viditeľná',
+  freeze: 'prehliadač stránku zmrazil', resume: 'prehliadač stránku rozmrazil', pagehide: 'stránka zatvorená / skrytá' };
+function popis(x) { return NAZVY[x.co] || (x.co === 'počítal' ? 'počítal (pozície: ' + x.n + ')' : 'STÁL'); }
+function textVysledku() {
+  const s = zaz.udalosti.find((e) => e.typ === 'start');
+  let t = 'Meranie pozadia' + (s ? ' | jadrá ' + s.jadra + ', motorov ' + s.motorov + ', appka ' + s.standalone + '\n' + s.ua : '') + '\n';
+  for (const x of useky()) t += cas(x.od) + (x.do ? ' - ' + cas(x.do) + ' (' + Math.round((x.do - x.od) / 1000) + ' s)' : '') + '  ' + popis(x) + '\n';
+  return t;
+}
+function kresli() {
+  const tb = document.getElementById('tab'); tb.innerHTML = '';
+  for (const x of useky()) {
+    const tr = document.createElement('tr');
+    tr.innerHTML = '<td>' + cas(x.od) + '</td><td>' + (x.do ? cas(x.do) : '') + '</td><td>' +
+      (x.do ? Math.round((x.do - x.od) / 1000) + ' s' : '') + '</td><td class="' +
+      (x.co === 'stál' ? 'stal' : x.co === 'počítal' ? 'pocital' : '') + '">' + popis(x) + '</td>';
+    tb.appendChild(tr);
+  }
+  const poz = zaz.udalosti.filter((e) => e.typ === 'poz').length;
+  document.getElementById('stav').textContent = (bezi ? 'Počíta… ' : 'Stojí. ') + 'Spočítané pozície: ' + poz;
+}
+setInterval(() => { if (!document.hidden) kresli(); }, 1000);
+kresli();
+</script>
+</body>
+</html>

@@ -1,5 +1,5 @@
 // Drzi stranku v telefone, aby fungovala aj bez signalu.
-const CACHE = 'sachove-ulohy-1797160632';
+const CACHE = 'sachove-ulohy-1797361222';
 const SUBORY = ['./', './index.html', './manifest.webmanifest',
                 './ikona-192.png', './ikona-512.png'];
 // Motor ma VLASTNU cache pomenovanu podla obsahu svojich suborov (od 8.10.2026, Stockfish 19
@@ -59,9 +59,14 @@ self.addEventListener('fetch', (e) => {
       }))));
     return;
   }
-  // najprv skusime siet, aby si dostal novsiu verziu; ked nie je, ideme z pamate
+  // najprv skusime siet, aby si dostal novsiu verziu; ked nie je, ideme z pamate.
+  // Stranku (navigaciu) vzdy overit na serveri (13.12.2026): GitHub Pages posiela
+  // max-age=600, takze holy fetch vratil do 10 minut po nasadeni staru kopiu z HTTP pamate
+  // prehliadaca a nova verzia sa neukazala ani po obnoveni. 'no-cache' = podmieneny dopyt,
+  // pri nezmenenom subore odpoved 304 bez obsahu.
+  const nav = e.request.mode === 'navigate';
   e.respondWith(
-    fetch(e.request)
+    (nav ? fetch(e.request.url, { cache: 'no-cache', credentials: 'same-origin' }) : fetch(e.request))
       .then((odpoved) => {
         if (ulozit(odpoved)) {
           const kopia = odpoved.clone();

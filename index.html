@@ -2720,7 +2720,7 @@ document.documentElement.lang = JAZYK_APPKY;
     <input type="file" id="zalohaSubor" accept=".json,application/json" hidden>
     <!-- krok 8c - posledne a cervene (ako Zmazať pri ulozenej hre) -->
     <button id="vymazatVsetko" class="domovPolozka hraZmaz">Vymazať všetky údaje</button>
-    <div id="verzia" hidden>1211007 · 15.12.2026 20:51</div>
+    <div id="verzia" hidden>31f619e · 16.12.2026 20:28</div>
   </div>
 </div>
 <script>
@@ -14645,7 +14645,9 @@ function pgnUlozenejHry(z) {
 }
 
 // Jedna hra: subor "<nazov> <datum>.pgn". Viac hier (vyber, 9.11.2026 ziadost pouzivatela):
-// jeden subor so vsetkymi za sebou, od najstarsej, "chess-chill-<dnes>.pgn".
+// jeden subor so vsetkymi za sebou, "chess-chill-<dnes>.pgn". Poradie od 16.12.2026 podla
+// tlacidla Zoradiť (hryZoradenie, predvolene od najnovsej) - ako zoznam Ulozenych hier
+// (rozhodnutie pouzivatela; dovtedy vzdy od najstarsej).
 function suborUlozenejHry(z) { suborUlozenychHier([z]); }
 function suborUlozenychHier(hry) {
   if (!hry.length) return;
@@ -14654,7 +14656,8 @@ function suborUlozenychHier(hry) {
     const d = new Date(ms || Date.now());
     return d.getFullYear() + '-' + dva(d.getMonth() + 1) + '-' + dva(d.getDate());
   };
-  const zoradene = [...hry].sort((a, b) => casHry(a) - casHry(b));
+  const smer = hryZoradenie === 'stare' ? 1 : -1;
+  const zoradene = [...hry].sort((a, b) => smer * (casHry(a) - casHry(b)));
   const meno = hry.length === 1
     ? (nazovHry(hry[0]).replace(/[\\/:*?"<>|]+/g, '').trim() || 'hra') + ' ' + den(casHry(hry[0])) + '.pgn'
     : 'chess-chill-' + den() + '.pgn';

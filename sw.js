@@ -1,6 +1,9 @@
 // Drzi stranku v telefone, aby fungovala aj bez signalu.
-const CACHE = 'sachove-ulohy-1797525604';
-const SUBORY = ['./', './index.html', './manifest.webmanifest',
+const CACHE = 'sachove-ulohy-1797540974';
+// './index.html' tu od 17.12.2026 NIE JE: Cloudflare Pages ho presmeruje (308) na './'
+// a presmerovanu odpoved Chrome pri otvoreni appky odmietne (ERR_FAILED v nainstalovanej
+// appke, ktora sa spustala z ./index.html). Stranka je ulozena pod './'.
+const SUBORY = ['./', './manifest.webmanifest',
                 './ikona-192.png', './ikona-512.png'];
 // Motor ma VLASTNU cache pomenovanu podla obsahu svojich suborov (od 8.10.2026, Stockfish 19
 // ma 1,8 MB): CACHE sa meni s kazdou generaciou a motor by sa inak stahoval po kazdom
@@ -45,6 +48,12 @@ self.addEventListener('activate', (e) => {
 // z pamate", takze by ju podaval natrvalo (testovaci build v /test/ hlasil "Stockfish
 // neodpovedal.", appka fungovala). Pri ostatnych suboroch by 404 prepisala dobru kopiu.
 const ulozit = (odpoved) => odpoved.ok && odpoved.status !== 206;
+// Presmerovanu odpoved (redirected) Chrome pri navigacii odmietne - "Tento web je
+// nedostupny", ERR_FAILED (17.12.2026: appka nainstalovana s start_url ./index.html na
+// Cloudflare Pages, ktore /index.html presmeruje na /). Preto sa z nej spravi cista kopia
+// s tym istym obsahom.
+const cista = (odpoved) => !odpoved.redirected ? odpoved : odpoved.blob().then((telo) =>
+  new Response(telo, { status: odpoved.status, statusText: odpoved.statusText, headers: odpoved.headers }));
 
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;
@@ -67,6 +76,7 @@ self.addEventListener('fetch', (e) => {
   const nav = e.request.mode === 'navigate';
   e.respondWith(
     (nav ? fetch(e.request.url, { cache: 'no-cache', credentials: 'same-origin' }) : fetch(e.request))
+      .then(cista)
       .then((odpoved) => {
         if (ulozit(odpoved)) {
           const kopia = odpoved.clone();
@@ -74,6 +84,6 @@ self.addEventListener('fetch', (e) => {
         }
         return odpoved;
       })
-      .catch(() => caches.match(e.request).then((z) => z || caches.match('./index.html')))
+      .catch(() => caches.match(e.request).then((z) => z || caches.match('./')).then((z) => z && cista(z)))
   );
 });

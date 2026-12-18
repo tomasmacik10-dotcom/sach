@@ -1347,6 +1347,15 @@ document.documentElement.lang = JAZYK_APPKY;
   #zalohaPripomienka { background: var(--povrch); border-radius: .6rem; padding: .75rem .9rem;
                         font-size: .9375rem; }
   #zalohaPripomienka p { margin: 0; }
+  /* Hlavicka domova (18.12.2026): medzera nad kresbou ikony a pod nou po prve tlacidlo je
+     rovnaka (29 px na webe). Kresba zabera v ikone riadky 32-159 zo 192, preto sa nemeria
+     od okraja obrazka. Horny okraj .domovVolby (28 px) by s okrajom hlavicky splynul, preto
+     ho za hlavickou nastavuje vlastne pravidlo. Pri zmene velkosti ikony alebo jej okraja
+     (napis_ikonu) cisla prepocitat. */
+  #domovNadpis { display: flex; align-items: center; gap: .6rem; margin: .38rem 0 0;
+                  font-size: 1.5rem; font-weight: 700; color: var(--text); }
+  #domovNadpis img { width: 2.6rem; height: 2.6rem; border-radius: .55rem; }
+  #domovNadpis ~ .domovVolby { margin-top: 1.38rem; }
   #zalohaPripomienka .partia-potvrd { margin-top: .6rem; }
   #mojePrazdne { text-align: center; padding: 6rem 1rem 0; display: flex; flex-direction: column;
                   gap: 1rem; }
@@ -1881,6 +1890,9 @@ document.documentElement.lang = JAZYK_APPKY;
      obsluhy), len pribudlo "Riešiť úlohy". Nadpis ani pocet uloh tu nie su zamerne:
      oboje je o sade uloh, nie o appke, a patri k ulohám. -->
 <div id="domovObal">
+  <!-- hlavicka domova (18.12.2026, navrh od cetoveho Clauda): kto pride cez odkaz, vidi, kde je.
+       Vsade, aj v nainstalovanej appke (rozhodnutie pouzivatela); nazov sa nepreklada (lang) -->
+  <h1 id="domovNadpis"><img src="ikona-192.png" alt=""><span lang="en">Chess Chill</span></h1>
   <div class="domovVolby">
     <!-- pripomienka zalohy (krok 8b, 13.12.2026) - len na domove, nad tlacidlami -->
     <div id="zalohaPripomienka" hidden><p>Nezabudni si zálohovať hry.</p><p
@@ -2720,7 +2732,7 @@ document.documentElement.lang = JAZYK_APPKY;
     <input type="file" id="zalohaSubor" accept=".json,application/json" hidden>
     <!-- krok 8c - posledne a cervene (ako Zmazať pri ulozenej hre) -->
     <button id="vymazatVsetko" class="domovPolozka hraZmaz">Vymazať všetky údaje</button>
-    <div id="verzia" hidden>3af653d · 17.12.2026 21:56</div>
+    <div id="verzia" hidden>f59d6fb · 18.12.2026 16:49</div>
   </div>
 </div>
 <script>
@@ -16762,7 +16774,7 @@ jazykVyber.addEventListener('change', () => {
 
 // ---------- spatna vazba a verzia aplikacie (9.10.2026) ----------
 // Okno s jednou informaciou. Adresu doplni pouzivatel do KONTAKT_MAIL (Python, pri JAZYKY).
-const KONTAKT_MAIL = "doplnit@example.com";
+const KONTAKT_MAIL = "chesschill.app@gmail.com";
 const infoDialog = document.getElementById('infoDialog');
 // Ponuka ⋮ pod oknom zostava otvorena (9.10.2026, ziadost pouzivatela) - OK zavrie len okno.
 // `email` (5.11.2026) = funkcia, ktora vrati { predmet, text } mailu - okno potom ukaze

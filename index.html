@@ -2732,7 +2732,7 @@ document.documentElement.lang = JAZYK_APPKY;
     <input type="file" id="zalohaSubor" accept=".json,application/json" hidden>
     <!-- krok 8c - posledne a cervene (ako Zmazať pri ulozenej hre) -->
     <button id="vymazatVsetko" class="domovPolozka hraZmaz">Vymazať všetky údaje</button>
-    <div id="verzia" hidden>f59d6fb · 18.12.2026 16:49</div>
+    <div id="verzia" hidden>cd1a3f4 · 18.12.2026 17:21</div>
   </div>
 </div>
 <script>
@@ -7284,6 +7284,7 @@ function tahSTrenerom(hra, tah) {
     }
     n.kriz = naIndex(tah.slice(2, 4));
     n.sipka = d.sipka;
+    n.veta = d.veta;      // Ukázať pokračovanie sa riadi tym, co trener naozaj povedal (v473)
     // Vyhodnoť pocas nahladu posudi prave tento tah (ako v ulohe). `fenPo` zamerne null:
     // tah sa este nezahral, na doske stoji pozicia PRED nim, a pokusNaPosudenie porovnava
     // `fenPo || fenPred` so zivou poziciou - s vyplnenym fenPo bolo Vyhodnoť pocas nahladu
@@ -7316,9 +7317,11 @@ function tahSTrenerom(hra, tah) {
 // Stav hry sa tym NEMENI - doska kresli hra.pokr.stavy (vykresliDosku), rad zobratych
 // figurok ma za oddelovacom "|" to, co padlo v linii (ukazZobrate).
 // > Ktora linia (rozhodnutia pouzivatela 6.12.2026, plan bod 2):
-// > - trest za moj tah (linia po nom) alebo linia po NAJLEPSOM tahu - ukaze sa ta, ktora
-// >   prinesie viac materialu (trest pri zhode); bez zisku v ziadnej linia po najlepsom tahu
-// >   a 6 poltahov s "…" (pozicna chyba);
+// > - PODLA VETY (od 17.-18.12.2026, v468 a v473): veta hovori, co super po mojom tahu urobi
+// >   -> trest za moj tah (linia po nom); veta hovori o lepsom tahu -> linia po NAJLEPSOM
+// >   tahu, bez zisku 6 poltahov s "…" (pozicna chyba). Pri treneri rozhoduje jeho veta
+// >   (vetaOSuperovi), inde veta Vyhodnoť (trestVoVete). Do v472 sa pri vete o lepsom tahu
+// >   ukazala linia, ktora priniesla viac materialu;
 // > - Skvely tah: linia po nom, len ked v nej padne material (aspon pesiak) alebo mat;
 // > - KONIEC: zisk materialu sa rata od pozicie PRED zahranym tahom a len v pokojnej
 // >   pozicii (dalsi poltah nie je branie ani sach); linia konci, ked zisk vysvetli aspon
@@ -7411,15 +7414,22 @@ async function liniaPokracovania(o) {
   // > Tréner pri 9…d4 povie „Súper by potom napadol tvoju dámu a vzal by ti pešiaka na d4.“,
   // > pesiak padne v 7. poltahu a pri hranici 6 ukazovalo Ukázať pokračovanie liniu po
   // > najlepsom tahu (hlasene 17.12.2026).
-  const rT = koniecLinie(o.fenPo, trest, !biele, materialPokr(o.fenPred, !biele), S / 2, HROZBA_OKNO - 1);
   let vyber = null;
   if (o.lenTrest) {
+    const rT = koniecLinie(o.fenPo, trest, !biele, materialPokr(o.fenPred, !biele), S / 2, HROZBA_OKNO - 1);
     if (rT.zisk > 0) vyber = { start: o.fenPo, tahy: trest.slice(0, rT.k), bodky: false };
   } else {
+    // > Veta hovori o lepsom tahu (bez vety o superovi): VZDY linia po najlepsom tahu
+    // > (18.12.2026, v473, moznost A, rozhodnutie pouzivatela). Dovtedy sa ukazala ta linia,
+    // > ktora priniesla viac materialu - a pri 13 z ~80 chyb z partii ukazala trest, o ktorom
+    // > veta nehovorila (h6 v G6598: "Najlepší ťah je h5, ktorým ohrozíš súperovho pešiaka na
+    // > g4." a linia d5 a6 ♗a4 b5 ♘xb5…). Moznost B (veta doplnena o to, co ukaze trest) bola
+    // > zamietnuta: zmena na troch miestach vo vsetkych jazykoch a dlhe linie by veta aj tak
+    // > presne nepovedala. Cena: trest hlbsi nez okno vety (♞ge7 v G21363 - ♘g5 … ♘xf7) sa
+    // > tu uz neukaze.
     const naj = await predlzPv(o.fenPred, o.pvNaj);
     const rN = koniecLinie(o.fenPred, naj, biele, materialPokr(o.fenPred, biele), S / 2);
-    if (rT.zisk > 0 && rT.zisk >= rN.zisk) vyber = { start: o.fenPo, tahy: trest.slice(0, rT.k), bodky: false };
-    else if (rN.zisk > 0) vyber = { start: o.fenPred, tahy: naj.slice(0, rN.k), bodky: false };
+    if (rN.zisk > 0) vyber = { start: o.fenPred, tahy: naj.slice(0, rN.k), bodky: false };
     else vyber = { start: o.fenPred, tahy: naj.slice(0, POKR_POZICNA), bodky: naj.length > POKR_POZICNA };
   }
   return vyber && vyber.tahy.length >= 2 ? vyber : null;
@@ -7545,8 +7555,18 @@ async function trestVoVete(fenPred, uci, d, v) {
                                        v.rozdiel, uci, prem, fenNaj, pvNaj));
   } catch (e) { return false; }
 }
+// > Veta TRENERA hovori o superovi? (18.12.2026, v473, rozhodnutie pouzivatela - moznost A)
+// > Trener vybera jediny dovod a pri prehliadnutej taktike najlepsieho tahu ("Prehliadol si
+// > vidličku…", "Lepší je ťah, ktorým…") mlci o superovom braní, hoci Vyhodnoť o nom hovori
+// > (♞xe6 v G24644: trener "Lepší je ťah, ktorým vezmeš súperovho strelca na b3.", linia
+// > ukazovala fxg5+ ♚g8 gxh6). O superovi: branie, mat, premena / stvorec, "Súper by
+// > potom…" (bod A); o mne: lepsi tah, vidlicka, prehliadnuty / oddialeny mat, moja premena.
+function vetaOSuperovi(veta) {
+  return /^(Súper |Prehliadol si, že súper |Mat sa už |Tvoj kráľ by )/.test(veta || '');
+}
 function liniaPokusu(hra, pokus) {
-  const kluc = pokus.fenPred + ' ' + pokus.uci + ' ' + (pokus.super ? 's' : '');
+  const trener = pokus.nahlad && pokus.nahlad.trener && pokus.nahlad.veta ? pokus.nahlad.veta : null;
+  const kluc = pokus.fenPred + ' ' + pokus.uci + ' ' + (pokus.super ? 's' : '') + (trener ? ' t' : '');
   if (hra._pokrL && hra._pokrL.kluc === kluc) return hra._pokrL.p;
   const p = (async () => {
     const d = await podkladVyhodnotenia({ ...pokus, fenPo: null }, STAV_TICHO);
@@ -7558,7 +7578,7 @@ function liniaPokusu(hra, pokus) {
     if (pokus.super && !vyriesena) return null;
     return liniaPokracovania({ fenPred: pokus.fenPred, uci: pokus.uci, fenPo: d.fenPo,
       pvPo: d.po.pvDlha || d.po.pv, pvNaj: d.pred.pvDlha || d.pred.pv, rozdiel: v.rozdiel, lenTrest: !vyriesena,
-      trestVeta: await trestVoVete(pokus.fenPred, pokus.uci, d, v) });
+      trestVeta: trener ? vetaOSuperovi(trener) : await trestVoVete(pokus.fenPred, pokus.uci, d, v) });
   })().catch(() => null);
   hra._pokrL = { kluc, p };
   return p;

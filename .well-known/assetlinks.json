@@ -1,0 +1,1 @@
+[{"relation":["delegate_permission/common.handle_all_urls","delegate_permission/common.use_as_origin"],"target":{"namespace":"android_app","package_name":"app.chesschill.skuska","sha256_cert_fingerprints":["40:AD:B3:21:FA:D2:C5:B0:06:37:AE:3D:38:F1:5E:3C:8E:6C:28:22:2A:5C:DD:4C:7E:E2:50:47:5F:BB:DD:C9"]}}]

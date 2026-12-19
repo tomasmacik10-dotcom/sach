@@ -1358,11 +1358,23 @@ document.documentElement.lang = JAZYK_APPKY;
      > centrovanie; stred pismen (uciar az vrch "C h l") je pri system-ui na Windows o .042em
      > nizsie nez stred riadku, preto posun. Na telefone ine pismo - moze vyjst o pixel inak.
      > Zamietnute: kresba 28 px a 56 px so zarovnanymi spodkami (uciar = spodok kresby). */
-  #domovNadpis { display: flex; align-items: center; gap: .6rem; margin: .156rem 0 0;
+  #domovNadpis { display: flex; align-items: center; gap: .6rem; margin: -.6966rem 0 0;
                   font-size: 1.5rem; font-weight: 700; color: var(--text); }
   #domovNadpis img { width: 3.94rem; height: 3.94rem; border-radius: .55rem; }
   #domovNadpis span { position: relative; top: -.042em; }
-  #domovNadpis ~ .domovVolby { margin-top: 1.159rem; }
+  /* Od v475 (19.12.2026, hlasene so snimkou z telefonu): posun -.042em sedel len na
+     Windows - na telefone (Roboto) stal text o ~2.5 px VYSSIE nez stred kresby (nad
+     pismenami 24 px, pod nimi 37 px pri 2.625). `text-box` oreze riadok na vysku velkych
+     pismen (vrch po uciar) podla metrik pisma, takze flex centruje samotne pismena na
+     kazdom zariadeni; posun ostava len pre prehliadace bez text-box. */
+  @supports (text-box: trim-both cap alphabetic) {
+    #domovNadpis span { top: 0; text-box: trim-both cap alphabetic; }
+  }
+  /* Od v476 (19.12.2026, rozhodnutie pouzivatela, navrh B): od SPODKU TEXTU (uciar) po prve
+     tlacidlo 28 px = medzera medzi poslednym tlacidlom a ⋮ (.domovVolby margin-bottom
+     1.75rem); horny okraj zmenseny o tie iste 13.6 px, takze nad kresbou aj pod nou po
+     tlacidlo je opat rovnako (15.4 px na webe). Do v475 29 px nad kresbou aj pod nou. */
+  #domovNadpis ~ .domovVolby { margin-top: .3064rem; }
   #zalohaPripomienka .partia-potvrd { margin-top: .6rem; }
   #mojePrazdne { text-align: center; padding: 6rem 1rem 0; display: flex; flex-direction: column;
                   gap: 1rem; }
@@ -2739,7 +2751,7 @@ document.documentElement.lang = JAZYK_APPKY;
     <input type="file" id="zalohaSubor" accept=".json,application/json" hidden>
     <!-- krok 8c - posledne a cervene (ako Zmazať pri ulozenej hre) -->
     <button id="vymazatVsetko" class="domovPolozka hraZmaz">Vymazať všetky údaje</button>
-    <div id="verzia" hidden>1d9046c · 18.12.2026 17:29</div>
+    <div id="verzia" hidden>d7349c8 · 19.12.2026 21:39</div>
   </div>
 </div>
 <script>

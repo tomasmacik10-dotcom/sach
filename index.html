@@ -2752,7 +2752,7 @@ document.documentElement.lang = JAZYK_APPKY;
     <input type="file" id="zalohaSubor" accept=".json,application/json" hidden>
     <!-- krok 8c - posledne a cervene (ako Zmazať pri ulozenej hre) -->
     <button id="vymazatVsetko" class="domovPolozka hraZmaz">Vymazať všetky údaje</button>
-    <div id="verzia" hidden>3fd3dee · 20.12.2026 14:15</div>
+    <div id="verzia" hidden>2e8e419 · 20.12.2026 14:24</div>
   </div>
 </div>
 <script>
@@ -9651,18 +9651,30 @@ function nativnaSprava(text) {
   if (o) o._vystup(text.slice(i + 1));
 }
 
-if (BALICEK) {
-  window.addEventListener('message', (e) => {
-    const port = e.ports && e.ports[0];
-    if (!port || nativnyPort || typeof e.data !== 'string' || !e.data.startsWith('#NATIVNY')) return;
-    nativnyPort = port;
-    port.onmessage = (ev) => nativnaSprava(ev.data);
-    if (port.start) port.start();
-    port.postMessage('#RESET');
-    nativnyRozhodni(true);
-  });
-  setTimeout(() => nativnyRozhodni(false), NATIVNY_CAKAM_MS);
+// Chrome odovzda port v sprave s PRAZDNYMI datami (source null, origin 'android-app://…',
+// overene na telefone 20.12.2026); '#NATIVNY' od appky pride az cez samotny port. Pocuva sa
+// vzdy, nie len pri BALICEK - prva navsteva po aktualizacii mohla bezat este zo starej verzie
+// (referrer ma len spustenie appky, nie obnovenie stranky).
+function nativnyPrijmi(port) {
+  nativnyPort = port;
+  try { sessionStorage.setItem('cc-balicek', '1'); } catch (e) {}
+  port.postMessage('#RESET');
+  nativnyRozhodni(true);
 }
+window.addEventListener('message', (e) => {
+  const port = e.ports && e.ports[0];
+  if (!port || e.source !== null) return;
+  const d = String(e.data);
+  if (!String(e.origin).startsWith('android-app://') && !d.startsWith('#NATIVNY')) return;
+  port.onmessage = (ev) => {
+    const s = String(ev.data);
+    if (s.startsWith('#NATIVNY')) nativnyPrijmi(port);
+    else if (port === nativnyPort) nativnaSprava(s);
+  };
+  if (port.start) port.start();
+  if (d.startsWith('#NATIVNY')) nativnyPrijmi(port);
+});
+if (BALICEK) setTimeout(() => nativnyRozhodni(false), NATIVNY_CAKAM_MS);
 
 // Obal s rozhranim Workera (postMessage, addEventListener, onerror, terminate).
 class MotorObal {
@@ -9761,8 +9773,9 @@ class MotorObal {
 // ukoncil proces appky a spravy idu do prazdna. Vtedy na WASM prejdu vsetky natívne motory.
 // Skryta stranka sa nepocita (Chrome ju zmrazi a spravy pridu az po navrate).
 const NATIVNY_TICHO_MS = 20000;
-if (BALICEK) {
+{
   setInterval(() => {
+    if (!nativneMotory.size) return;
     if (document.visibilityState !== 'visible') return;
     const teraz = Date.now();
     let mrtvy = false;
@@ -9778,7 +9791,7 @@ if (BALICEK) {
 }
 
 function novyMotor() {
-  return BALICEK ? new MotorObal() : new Worker('stockfish.js');
+  return (BALICEK || nativnyPort) ? new MotorObal() : new Worker('stockfish.js');
 }
 
 function spustiMotor() {

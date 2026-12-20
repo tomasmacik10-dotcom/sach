@@ -2752,7 +2752,7 @@ document.documentElement.lang = JAZYK_APPKY;
     <input type="file" id="zalohaSubor" accept=".json,application/json" hidden>
     <!-- krok 8c - posledne a cervene (ako Zmazať pri ulozenej hre) -->
     <button id="vymazatVsetko" class="domovPolozka hraZmaz">Vymazať všetky údaje</button>
-    <div id="verzia" hidden>d8eb837 · 19.12.2026 21:59</div>
+    <div id="verzia" hidden>3a605ec · 20.12.2026 14:00</div>
   </div>
 </div>
 <script>
@@ -9605,12 +9605,147 @@ function motorInaPraca(okrem) {
   return '';
 }
 
+// > NATIVNY MOTOR V BALICKU (krok 11c1, 20.12.2026). Balicek pre Google Play (TWA, projekt
+// > android/chesschill v domovskom priecinku) ma v sebe natívny Stockfish 19 a stranka sa s nim
+// > dorozumieva kanalom sprav (postMessage z Chrome). Na webe a na iPhone sa nemeni nic -
+// > novyMotor() vrati Worker so stockfish.js ako doteraz.
+// > Spoznanie balicka: Chrome pri spusteni z balicka hlasi document.referrer
+// > 'android-app://app.chesschill'; pri obnoveni stranky referrer zmizne, preto sessionStorage.
+// > Appka po pripojeni kanala posle '#NATIVNY' s portom. Kym nepride (najviac
+// > NATIVNY_CAKAM_MS), obal prikazy drzi; ked nepride alebo sa natívny motor nespusti,
+// > prejde na WASM a zopakuje ich. Spravy: stranka -> appka '#M<cislo>' + zlom + prikaz,
+// > appka -> stranka '#M<cislo>' + zlom + riadky; '#KONIEC' motor ukonci, '#RESET' (po pripojeni
+// > kanala) ukonci motory predoslej stranky. Cisla vysledkov su zhodne s WASM (krok 10,
+// > rovnaka siet a jedno vlakno), preto MOTOR_ID zostava.
+const BALICEK = (() => {
+  try {
+    if (String(document.referrer).startsWith('android-app://app.chesschill')) {
+      sessionStorage.setItem('cc-balicek', '1');
+      return true;
+    }
+    return sessionStorage.getItem('cc-balicek') === '1';
+  } catch (e) { return false; }
+})();
+const NATIVNY_CAKAM_MS = 4000;
+let nativnyPort = null;
+let nativnyStav = BALICEK ? 'cakam' : 'nie';     // 'cakam' | 'ano' | 'nie'
+const nativneMotory = new Map();                // cislo -> MotorObal
+let nativneCislo = 0;
+const nativnyCakajuci = [];
+
+let nativnyZlyhal = false;       // natívny motor sa nespustil - uz len WASM
+function nativnyRozhodni(ano) {
+  // kanal, ktory pride neskor nez za NATIVNY_CAKAM_MS, dostanu aspon dalsie motory
+  if (ano && nativnyStav === 'nie' && !nativnyZlyhal) { nativnyStav = 'ano'; return; }
+  if (nativnyStav !== 'cakam') return;
+  nativnyStav = ano ? 'ano' : 'nie';
+  for (const o of nativnyCakajuci.splice(0)) o._rozhodni();
+}
+
+function nativnaSprava(text) {
+  text = String(text);
+  const i = text.indexOf('\n');
+  const m = /^#M(\d+)$/.exec(i < 0 ? text : text.slice(0, i));
+  if (!m || i < 0) return;
+  const o = nativneMotory.get(Number(m[1]));
+  if (o) o._vystup(text.slice(i + 1));
+}
+
+if (BALICEK) {
+  window.addEventListener('message', (e) => {
+    const port = e.ports && e.ports[0];
+    if (!port || nativnyPort || typeof e.data !== 'string' || !e.data.startsWith('#NATIVNY')) return;
+    nativnyPort = port;
+    port.onmessage = (ev) => nativnaSprava(ev.data);
+    if (port.start) port.start();
+    port.postMessage('#RESET');
+    nativnyRozhodni(true);
+  });
+  setTimeout(() => nativnyRozhodni(false), NATIVNY_CAKAM_MS);
+}
+
+// Obal s rozhranim Workera (postMessage, addEventListener, onerror, terminate).
+class MotorObal {
+  constructor() {
+    this._poslucha = [];
+    this.onmessage = null;
+    this.onerror = null;
+    this._w = null;            // Worker, ked sa preslo na WASM
+    this._cislo = 0;           // cislo natívneho motora
+    this._fronta = [];         // prikazy pred prvou odpovedou - na zopakovanie vo WASM
+    this._ziva = false;        // natívny motor uz odpovedal
+    this._koniec = false;
+    if (nativnyStav === 'cakam') nativnyCakajuci.push(this);
+    else this._rozhodni();
+  }
+  _rozhodni() {
+    if (this._koniec) return;
+    if (nativnyStav === 'ano') {
+      this._cislo = ++nativneCislo;
+      nativneMotory.set(this._cislo, this);
+      for (const t of this._fronta) this._posliNativne(t);
+    } else this._naWorker();
+  }
+  _naWorker() {
+    if (this._cislo) { nativneMotory.delete(this._cislo); this._cislo = 0; }
+    let w;
+    try { w = new Worker('stockfish.js'); } catch (e) { this._chyba(e); return; }
+    this._w = w;
+    w.onerror = (e) => this._chyba(e);
+    w.onmessage = (e) => this._dorucit(e.data);
+    for (const t of this._fronta) w.postMessage(t);
+    this._fronta = [];
+  }
+  _posliNativne(t) {
+    try { nativnyPort.postMessage('#M' + this._cislo + '\n' + t); } catch (e) { this._chyba(e); }
+  }
+  _vystup(text) {
+    for (const r of text.split('\n')) {
+      if (r.startsWith('#CHYBA')) {
+        nativnyStav = 'nie';                    // dalsie motory uz rovno WASM
+        nativnyZlyhal = true;
+        if (!this._ziva) this._naWorker();
+        else this._chyba(new Error(r));
+        return;
+      }
+      if (!this._ziva) { this._ziva = true; this._fronta = []; }
+      if (r) this._dorucit(r);
+    }
+  }
+  _dorucit(data) {
+    const e = { data };
+    if (this.onmessage) this.onmessage(e);
+    for (const f of this._poslucha.slice()) f(e);
+  }
+  _chyba(e) { if (this.onerror) this.onerror(e); }
+  postMessage(t) {
+    if (this._koniec) return;
+    if (this._w) { this._w.postMessage(t); return; }
+    if (!this._ziva) this._fronta.push(t);
+    if (this._cislo) this._posliNativne(t);
+  }
+  addEventListener(typ, f) { if (typ === 'message') this._poslucha.push(f); }
+  removeEventListener(typ, f) {
+    const i = this._poslucha.indexOf(f);
+    if (i >= 0) this._poslucha.splice(i, 1);
+  }
+  terminate() {
+    this._koniec = true;
+    if (this._w) this._w.terminate();
+    else if (this._cislo) { this._posliNativne('#KONIEC'); nativneMotory.delete(this._cislo); }
+  }
+}
+
+function novyMotor() {
+  return BALICEK ? new MotorObal() : new Worker('stockfish.js');
+}
+
 function spustiMotor() {
   if (motorPripraveny) return motorPripraveny;
   motorPripraveny = new Promise((resolve, reject) => {
     let m;
     try {
-      m = new Worker('stockfish.js');
+      m = novyMotor();
     } catch (chyba) {
       reject(chyba);
       return;
@@ -10591,7 +10726,7 @@ function spustiPomocny() {
   const p = { w: null, zastav: null, dobehlo: Promise.resolve() };
   p.pripraveny = new Promise((ok, chyba) => {
     let w;
-    try { w = new Worker('stockfish.js'); } catch (e) { chyba(e); return; }
+    try { w = novyMotor(); } catch (e) { chyba(e); return; }
     p.w = w;
     w.onerror = (e) => chyba(e);
     const naSpravu = (e) => {

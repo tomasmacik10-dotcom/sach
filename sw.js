@@ -1,5 +1,5 @@
 // Drzi stranku v telefone, aby fungovala aj bez signalu.
-const CACHE = 'sachove-ulohy-1797713999';
+const CACHE = 'sachove-ulohy-1797771637';
 // './index.html' tu od 17.12.2026 NIE JE: Cloudflare Pages ho presmeruje (308) na './'
 // a presmerovanu odpoved Chrome pri otvoreni appky odmietne (ERR_FAILED v nainstalovanej
 // appke, ktora sa spustala z ./index.html). Stranka je ulozena pod './'.
@@ -57,6 +57,8 @@ const cista = (odpoved) => !odpoved.redirected ? odpoved : odpoved.blob().then((
 
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;
+  // poziadavky na ine adresy (krok 11c1, 20.12.2026) - nechat prehliadacu, nase nie su
+  if (new URL(e.request.url).origin !== location.origin) return;
   if (jeUloha(new URL(e.request.url).pathname)) return;     // ulohy si uklada stranka
   // motor a koncovky: najprv z pamate - ich cache sa meni len s ich obsahom
   const cesta = new URL(e.request.url).pathname;

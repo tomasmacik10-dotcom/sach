@@ -2752,7 +2752,7 @@ document.documentElement.lang = JAZYK_APPKY;
     <input type="file" id="zalohaSubor" accept=".json,application/json" hidden>
     <!-- krok 8c - posledne a cervene (ako Zmazať pri ulozenej hre) -->
     <button id="vymazatVsetko" class="domovPolozka hraZmaz">Vymazať všetky údaje</button>
-    <div id="verzia" hidden>3a605ec · 20.12.2026 14:00</div>
+    <div id="verzia" hidden>3fd3dee · 20.12.2026 14:15</div>
   </div>
 </div>
 <script>
@@ -9675,6 +9675,12 @@ class MotorObal {
     this._fronta = [];         // prikazy pred prvou odpovedou - na zopakovanie vo WASM
     this._ziva = false;        // natívny motor uz odpovedal
     this._koniec = false;
+    // poistka (krok 11c1): natívny motor moze skoncit (system ukonci proces appky, motor
+    // spadne) - obal potom prejde na WASM a zopakuje nastavenia a rozpracovanu poziadavku
+    this._nastavenia = new Map();   // setoption podla mena - posledna hodnota
+    this._rozpracovane = [];        // prikazy od poslednej ukoncenej odpovede
+    this._caka = false;             // caka sa na odpoved (go, isready, uci)
+    this._posledny = Date.now();    // cas poslednej odpovede (alebo zaciatku cakania)
     if (nativnyStav === 'cakam') nativnyCakajuci.push(this);
     else this._rozhodni();
   }
@@ -9700,17 +9706,25 @@ class MotorObal {
     try { nativnyPort.postMessage('#M' + this._cislo + '\n' + t); } catch (e) { this._chyba(e); }
   }
   _vystup(text) {
+    if (this._w || this._koniec) return;
+    this._posledny = Date.now();
     for (const r of text.split('\n')) {
-      if (r.startsWith('#CHYBA')) {
-        nativnyStav = 'nie';                    // dalsie motory uz rovno WASM
-        nativnyZlyhal = true;
-        if (!this._ziva) this._naWorker();
-        else this._chyba(new Error(r));
-        return;
-      }
+      if (r.startsWith('#CHYBA')) { this._zlyhanie(); return; }
       if (!this._ziva) { this._ziva = true; this._fronta = []; }
+      if (/^(bestmove|readyok|uciok)/.test(r)) { this._rozpracovane = []; this._caka = false; }
       if (r) this._dorucit(r);
     }
+  }
+  // Natívny motor skoncil alebo neodpoveda: dalej WASM (aj dalsie motory). Pred prvou
+  // odpovedou sa zopakuje vsetko, potom 'uci', nastavenia a rozpracovana poziadavka.
+  _zlyhanie() {
+    if (this._w || this._koniec) return;
+    nativnyStav = 'nie';
+    nativnyZlyhal = true;
+    if (this._ziva) {
+      this._fronta = ['uci', ...this._nastavenia.values(), ...this._rozpracovane];
+    }
+    this._naWorker();
   }
   _dorucit(data) {
     const e = { data };
@@ -9721,6 +9735,12 @@ class MotorObal {
   postMessage(t) {
     if (this._koniec) return;
     if (this._w) { this._w.postMessage(t); return; }
+    for (const r of String(t).split('\n')) {
+      const m = /^setoption name (.+?) value /.exec(r);
+      if (m) this._nastavenia.set(m[1], r);
+      if (/^(go|isready|uci)\b/.test(r) && !this._caka) { this._caka = true; this._posledny = Date.now(); }
+    }
+    this._rozpracovane.push(t);
     if (!this._ziva) this._fronta.push(t);
     if (this._cislo) this._posliNativne(t);
   }
@@ -9734,6 +9754,27 @@ class MotorObal {
     if (this._w) this._w.terminate();
     else if (this._cislo) { this._posliNativne('#KONIEC'); nativneMotory.delete(this._cislo); }
   }
+}
+
+// Strazca: natívny motor, ktory pri viditelnej stranke NATIVNY_TICHO_MS mlci, hoci sa caka
+// na odpoved (hladanie posiela info riadky priebezne), sa povazuje za mrtvy - typicky system
+// ukoncil proces appky a spravy idu do prazdna. Vtedy na WASM prejdu vsetky natívne motory.
+// Skryta stranka sa nepocita (Chrome ju zmrazi a spravy pridu az po navrate).
+const NATIVNY_TICHO_MS = 20000;
+if (BALICEK) {
+  setInterval(() => {
+    if (document.visibilityState !== 'visible') return;
+    const teraz = Date.now();
+    let mrtvy = false;
+    for (const o of nativneMotory.values()) {
+      if (o._caka && teraz - o._posledny > NATIVNY_TICHO_MS) mrtvy = true;
+    }
+    if (mrtvy) for (const o of [...nativneMotory.values()]) o._zlyhanie();
+  }, 5000);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible') return;
+    for (const o of nativneMotory.values()) o._posledny = Date.now();
+  });
 }
 
 function novyMotor() {

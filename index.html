@@ -43,15 +43,31 @@ document.documentElement.lang = JAZYK_APPKY;
 // contain a spat na cover (namerane na telefone: 880 -> 914, stranka sa nenacita nanovo).
 // Skusane a zamietnute: SHORT_EDGES, sticky = false, TWA bez uvodnej obrazovky, poslat TWA
 // znova (nacita stranku nanovo), kotva v adrese, Fullscreen API (viď krok 11 docs/plan.md).
-// Len v celej obrazovke a ked chyba viac ako 20 bodov (nie pri klavesnici v poli).
+// Len v celej obrazovke a ked chyba viac ako 20 bodov (nie pri klavesnici v poli). Od v487
+// (skuska so SHORT_EDGES v balicku) sa porovnava s najvacsou vyskou, aku stranka pri tejto
+// sirke mala, aj s vyskou obrazovky (raz bol po odomknuti hore cierny pas a oprava nezabrala -
+// pravdepodobne hlasila mensiu aj obrazovku), a kontroluje sa aj po nacitani a po zmene velkosti.
 (function () {
+  var najviac = {}, opravy = [];
+  function zapamataj() {
+    var w = innerWidth;
+    if (!(najviac[w] >= innerHeight)) najviac[w] = innerHeight;
+  }
   function oprav() {
     if (!matchMedia('(display-mode: fullscreen)').matches) return;
-    if (innerHeight >= screen.height - 20) return;
+    var a0 = document.activeElement;
+    if (!(a0 && (a0.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a0.tagName)))) zapamataj();
+    var ref = Math.max(screen.height, najviac[innerWidth] || 0);
+    if (innerHeight >= ref - 20) return;
     var a = document.activeElement;
     if (a && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) return;
     var m = document.querySelector('meta[name=viewport]');
     if (!m) return;
+    // poistka proti slucke (prepnutie samo moze vyvolat resize): najviac 4 opravy za 10 s
+    var teraz = Date.now();
+    opravy = opravy.filter(function (t) { return teraz - t < 10000; });
+    if (opravy.length >= 4) return;
+    opravy.push(teraz);
     var povodne = m.content;
     m.content = povodne.replace('viewport-fit=cover', 'viewport-fit=contain');
     setTimeout(function () { m.content = povodne; }, 100);
@@ -59,6 +75,12 @@ document.documentElement.lang = JAZYK_APPKY;
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState !== 'visible') return;
     [100, 400, 1200, 2500].forEach(function (t) { setTimeout(oprav, t); });
+  });
+  [100, 400, 1200, 2500].forEach(function (t) { setTimeout(oprav, t); });
+  var casResize = 0;
+  window.addEventListener('resize', function () {
+    clearTimeout(casResize);
+    casResize = setTimeout(oprav, 300);
   });
 })();
 </script>
@@ -2776,7 +2798,7 @@ document.documentElement.lang = JAZYK_APPKY;
     <input type="file" id="zalohaSubor" accept=".json,application/json" hidden>
     <!-- krok 8c - posledne a cervene (ako Zmazať pri ulozenej hre) -->
     <button id="vymazatVsetko" class="domovPolozka hraZmaz">Vymazať všetky údaje</button>
-    <div id="verzia" hidden>819fbf8 · 21.12.2026 11:33</div>
+    <div id="verzia" hidden>99774a5 · 21.12.2026 11:43</div>
   </div>
 </div>
 <script>

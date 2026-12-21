@@ -91,10 +91,29 @@ document.documentElement.lang = JAZYK_APPKY;
   }
   // Len po navrate na obrazovku - pri nacitani stranky je Chrome v prechodnom stave a prepnutie
   // vtedy okno zasekne v „never“ (v487 to robil, cierny pas hned po spusteni).
-  document.addEventListener('visibilitychange', function () {
+  // v490: prepnut az ked je okno v pokoji. Namerane po odomknuti: stranka sa ukaze, skryje
+  // a znova ukaze (~0,1 s), a ~0,1 s po ukazani jej Chrome zmensi vysku (914 -> 880). Prepnutie
+  // po pevnych 0,1 s padalo prave na tuto zmenu a okno zostalo v „never“ (cierny pas). Dnes:
+  // po ukazani sa caka, kym sa vyska 0,3 s nemeni (najneskor 2 s), potom jedno prepnutie
+  // a 0,8 s po nom poistka. Skrytie stranky cakanie zrusi.
+  var cakanie = 0, poslednaZmena = 0, zaciatok = 0;
+  window.addEventListener('resize', function () { poslednaZmena = Date.now(); });
+  function cakajNaPokoj() {
+    clearTimeout(cakanie);
     if (document.visibilityState !== 'visible') return;
-    [100, 500].forEach(function (t) { setTimeout(oprav, t); });
-    setTimeout(poistka, 1200);   // v489: z 3 s - hrac uz appku pouziva a nacitanie by rusilo
+    var teraz = Date.now();
+    if (teraz - poslednaZmena >= 300 || teraz - zaciatok >= 2000) {
+      oprav();
+      cakanie = setTimeout(poistka, 800);
+    } else {
+      cakanie = setTimeout(cakajNaPokoj, 100);
+    }
+  }
+  document.addEventListener('visibilitychange', function () {
+    clearTimeout(cakanie);
+    if (document.visibilityState !== 'visible') return;
+    zaciatok = poslednaZmena = Date.now();
+    cakanie = setTimeout(cakajNaPokoj, 300);
   });
   window.addEventListener('load', function () { setTimeout(zapamataj, 1000); });
 })();
@@ -2813,7 +2832,7 @@ document.documentElement.lang = JAZYK_APPKY;
     <input type="file" id="zalohaSubor" accept=".json,application/json" hidden>
     <!-- krok 8c - posledne a cervene (ako Zmazať pri ulozenej hre) -->
     <button id="vymazatVsetko" class="domovPolozka hraZmaz">Vymazať všetky údaje</button>
-    <div id="verzia" hidden>695c1b6 · 21.12.2026 11:56</div>
+    <div id="verzia" hidden>53ecff4 · 21.12.2026 12:05</div>
   </div>
 </div>
 <script>

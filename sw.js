@@ -1,5 +1,5 @@
 // Drzi stranku v telefone, aby fungovala aj bez signalu.
-const CACHE = 'sachove-ulohy-1797886734';
+const CACHE = 'sachove-ulohy-1797887660';
 // './index.html' tu od 17.12.2026 NIE JE: Cloudflare Pages ho presmeruje (308) na './'
 // a presmerovanu odpoved Chrome pri otvoreni appky odmietne (ERR_FAILED v nainstalovanej
 // appke, ktora sa spustala z ./index.html). Stranka je ulozena pod './'.

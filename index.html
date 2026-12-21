@@ -2837,7 +2837,7 @@ document.documentElement.lang = JAZYK_APPKY;
     <input type="file" id="zalohaSubor" accept=".json,application/json" hidden>
     <!-- krok 8c - posledne a cervene (ako Zmazať pri ulozenej hre) -->
     <button id="vymazatVsetko" class="domovPolozka hraZmaz">Vymazať všetky údaje</button>
-    <div id="verzia" hidden>db159c0 · 21.12.2026 21:58</div>
+    <div id="verzia" hidden>0415f26 · 21.12.2026 22:14</div>
   </div>
 </div>
 <script>
@@ -11129,12 +11129,14 @@ async function predpocitajHru(polt, zoZakladu, hotove, naPriebeh, stop) {
             const f = poTahoch(f0, l);
             if (!generujTahy(f).length) break;
             const h = await vypocitaj('n', f, i);
-            const dalsie = ((h && h.pv) || []).filter(jeUciTah);
+            const dalsie = ((h && (h.pvDlha || h.pv)) || []).filter(jeUciTah);
             if (!dalsie.length) break;
             l.push(...dalsie);
           }
         };
-        await Promise.all([predlz(fenPo, poR.pv), predlz(fen, nr.pv)]);
+        // > z dlhej linie (pvDlha) ako posudPoltahu - do 21.12.2026 z kratkej, takze sa pocitali
+        // > ine pozicie a tie potrebne az po predpocte, len na hlavnom motore
+        await Promise.all([predlz(fenPo, poR.pvDlha || poR.pv), predlz(fen, nr.pvDlha || nr.pv)]);
       }
     }
     hotove.add(i);
@@ -11235,8 +11237,9 @@ async function vyhodnotUlozenuHru(id, naPriebeh, stop) {
 // > ~1 min v pozadi zmrazi, sluzba pocita dalej aj pri zhasnutej obrazovke. Stranka jej posle
 // > pozicie a tahy; vysledky si PYTA (kazdu sekundu, len ked je viditelna) a uklada ich do
 // > trvalej pamate hodnoteni pod tymi istymi klucmi a za tych istych podmienok ako
-// > predpocitajHru. Hru potom dokonci nezmenene vyhodnotUlozenuHru() - cisla najde v pamati,
-// > dopocita len predlzenie linii (90 -> 100 %) a pripadne chybajuce.
+// > predpocitajHru - aj predlzene linie ku klucovym tahom, takze 100 % v appke aj v oznameni
+// > je to iste a pravdive (rozhodnutie pouzivatela). Hru potom dokonci nezmenene
+// > vyhodnotUlozenuHru() - cisla najde v pamati, pripadne chybajuce dopocita.
 // > Vysledky su v subore appky, kym ich stranka neprevezme - aj po novom nacitani stranky.
 // > Kde sluzba nie je (web, iPhone, starsi balicek, zlyhanie), pocita stranka ako doteraz.
 // > Odchod z Prehladu vypocet nezastavi (rozhodnutie pouzivatela); pocas hry a uloh sluzba
@@ -11296,7 +11299,8 @@ function sluzbaVysledok(v) {
   if (v.d === 'N') ulozTrvalo(klucVysledku(v.f) + '|N', r);
   else if (v.d === 's') ulozTrvalo(klucHodnotenia(v.f, 's' + UZLY_POZICIA), r);
   else if (v.u >= UZLY_POZICIA) {
-    ulozTrvalo(klucHodnotenia(v.m ? fenPoTahu(v.f, v.m) : v.f, 'n' + UZLY_POZICIA), r);
+    // 'm' = tah alebo cela linia od pozicie f
+    ulozTrvalo(klucHodnotenia(v.m ? poTahoch(v.f, v.m.split(' ')) : v.f, 'n' + UZLY_POZICIA), r);
   }
 }
 
@@ -11315,7 +11319,7 @@ function sluzbaSprava(text, i) {
     // po novom nacitani stranky
     if (!h) h = sluzbaZaznam(g.id, g.hr ? { c: g.c, zo: g.zo } : null);
     if (h.konci) continue;
-    sluzbaPercent(h, g.spolu ? Math.floor(90 * g.hotove / g.spolu) : 0);
+    sluzbaPercent(h, g.spolu ? Math.floor(100 * g.hotove / g.spolu) : 0);
     if (s.viac || sluzba.od < g.pos) continue;
     if (g.stav === 'hotova') sluzbaDokonci(h);
     else if (g.stav === 'prerusena') sluzbaZnova(h);     // proces appky medzitym skoncil
@@ -11362,7 +11366,20 @@ async function sluzbaVyhodnot(z, hrom, naPercent) {
   if (naPercent) { h.sluch.add(naPercent); naPercent(h.percent); }
   try { return await h.hotovo; } finally { if (naPercent) h.sluch.delete(naPercent); }
 }
-// Co z hry este nie je v pamati - tie iste vypocty ako predpocitajHru.
+// Je linia uz cela predlzena v pamati? (kroky ako predlzPv)
+function sluzbaMamLiniu(fen, r) {
+  const l = (r.pvDlha || r.pv).slice(0, VYHODNOTENIE_PV);
+  for (let g = 0; l.length < POKR_PREDLZ && g < 8; g++) {
+    const f = poTahoch(fen, l);
+    if (!generujTahy(f).length) return true;
+    const z = trvalaPamat.get(klucHodnotenia(f, 'n' + UZLY_POZICIA));
+    if (!z) return false;
+    l.push(...(z.r.pvDlha || z.r.pv));
+  }
+  return true;
+}
+// Co z hry este nie je v pamati - tie iste vypocty ako predpocitajHru. `k` = zname cisla poltahu
+// (sluzba podla nich vyberie klucove tahy na predlzenie linii).
 function sluzbaPosliHru(h, z) {
   const zaklad = z.zaklad || ZAKLADNA_POZICIA;
   const polt = poltahyHry(zaklad, tahyHry(z));
@@ -11391,6 +11408,22 @@ function sluzbaPosliHru(h, z) {
         treba = true;
       }
     }
+    const zname = {};
+    const pridaj = (d, r) => {
+      if (r) zname[d] = (r.info.mate !== undefined ? 'mate ' + r.info.mate : 'cp ' + (r.info.cp || 0)) +
+        '|' + (r.pvDlha || r.pv || []).join(' ');
+      return r;
+    };
+    const rN = (f) => { const x = trvalaPamat.get(klucHodnotenia(f, 'n' + UZLY_POZICIA)); return x && x.r; };
+    pridaj('N', naj);
+    const po = pokracuje ? pridaj('n', rN(fenPo)) : null;
+    if (naj && naj.najlepsi !== uci) pridaj('b', rN(fenPoTahu(fen, naj.najlepsi)));
+    const d2 = naj && naj.najlepsi === uci ? zTrvalej(klucHodnotenia(fen, 's' + UZLY_POZICIA)) : null;
+    if (d2) { pridaj('s', d2); if (jeUciTah(d2.najlepsi)) pridaj('t', rN(fenPoTahu(fen, d2.najlepsi))); }
+    if (Object.keys(zname).length) p.k = zname;
+    // vsetky cisla su zname, chyba len linia ku klucovemu tahu (o tom, ci je klucovy, sluzba)
+    if (!treba && naj && po && (naj.najlepsi !== uci || d2) &&
+        !(sluzbaMamLiniu(fenPo, po) && sluzbaMamLiniu(fen, naj))) treba = true;
     if (treba) out.push(p);
   });
   if (!out.length) { sluzbaDokonci(h); return; }        // vsetko uz je v pamati

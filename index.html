@@ -46,7 +46,8 @@ document.documentElement.lang = JAZYK_APPKY;
 // Len v celej obrazovke a ked chyba viac ako 20 bodov (nie pri klavesnici v poli). Od v487
 // (skuska so SHORT_EDGES v balicku) sa porovnava s najvacsou vyskou, aku stranka pri tejto
 // sirke mala, aj s vyskou obrazovky (raz bol po odomknuti hore cierny pas a oprava nezabrala -
-// pravdepodobne hlasila mensiu aj obrazovku), a kontroluje sa aj po nacitani a po zmene velkosti.
+// pravdepodobne hlasila mensiu aj obrazovku). Kontrola po nacitani a po zmene velkosti (v487)
+// bola v488 zrusena - sposobovala cierny pas hned po spusteni.
 (function () {
   var najviac = {}, opravy = [];
   function zapamataj() {
@@ -70,18 +71,32 @@ document.documentElement.lang = JAZYK_APPKY;
     opravy.push(teraz);
     var povodne = m.content;
     m.content = povodne.replace('viewport-fit=cover', 'viewport-fit=contain');
-    setTimeout(function () { m.content = povodne; }, 100);
+    setTimeout(function () { m.content = povodne; }, 300);
   }
+  // Poistka (v488): contain prepne okno Chrome do rezimu „never“ a cover spat na „shortEdges“;
+  // niekedy navrat nezaberie, okno zostane „never“ (CIERNY pas hore) a dalsie prepinanie
+  // nepomoze - pomoze len nacitanie stranky. Najviac raz za minutu.
+  function poistka() {
+    if (!matchMedia('(display-mode: fullscreen)').matches) return;
+    var ref = Math.max(screen.height, najviac[innerWidth] || 0);
+    if (innerHeight >= ref - 20) return;
+    var a = document.activeElement;
+    if (a && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) return;
+    try {
+      var naposledy = +sessionStorage.getItem('cc-okno-nacitane') || 0;
+      if (Date.now() - naposledy < 60000) return;
+      sessionStorage.setItem('cc-okno-nacitane', String(Date.now()));
+    } catch (e) { return; }
+    location.reload();
+  }
+  // Len po navrate na obrazovku - pri nacitani stranky je Chrome v prechodnom stave a prepnutie
+  // vtedy okno zasekne v „never“ (v487 to robil, cierny pas hned po spusteni).
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState !== 'visible') return;
-    [100, 400, 1200, 2500].forEach(function (t) { setTimeout(oprav, t); });
+    [100, 1000].forEach(function (t) { setTimeout(oprav, t); });
+    setTimeout(poistka, 3000);
   });
-  [100, 400, 1200, 2500].forEach(function (t) { setTimeout(oprav, t); });
-  var casResize = 0;
-  window.addEventListener('resize', function () {
-    clearTimeout(casResize);
-    casResize = setTimeout(oprav, 300);
-  });
+  window.addEventListener('load', function () { setTimeout(zapamataj, 1000); });
 })();
 </script>
 <link rel="manifest" href="manifest.webmanifest">
@@ -2798,7 +2813,7 @@ document.documentElement.lang = JAZYK_APPKY;
     <input type="file" id="zalohaSubor" accept=".json,application/json" hidden>
     <!-- krok 8c - posledne a cervene (ako Zmazať pri ulozenej hre) -->
     <button id="vymazatVsetko" class="domovPolozka hraZmaz">Vymazať všetky údaje</button>
-    <div id="verzia" hidden>99774a5 · 21.12.2026 11:43</div>
+    <div id="verzia" hidden>4cb2f06 · 21.12.2026 11:52</div>
   </div>
 </div>
 <script>

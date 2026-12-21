@@ -73,7 +73,7 @@ document.documentElement.lang = JAZYK_APPKY;
     m.content = povodne.replace('viewport-fit=cover', 'viewport-fit=contain');
     setTimeout(function () { m.content = povodne; }, 300);
   }
-  // Poistka (v488): contain prepne okno Chrome do rezimu „never“ a cover spat na „shortEdges“;
+  // Poistka (v488, od v489 po 1,2 s): contain prepne okno Chrome do rezimu „never“ a cover spat na „shortEdges“;
   // niekedy navrat nezaberie, okno zostane „never“ (CIERNY pas hore) a dalsie prepinanie
   // nepomoze - pomoze len nacitanie stranky. Najviac raz za minutu.
   function poistka() {
@@ -93,8 +93,8 @@ document.documentElement.lang = JAZYK_APPKY;
   // vtedy okno zasekne v „never“ (v487 to robil, cierny pas hned po spusteni).
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState !== 'visible') return;
-    [100, 1000].forEach(function (t) { setTimeout(oprav, t); });
-    setTimeout(poistka, 3000);
+    [100, 500].forEach(function (t) { setTimeout(oprav, t); });
+    setTimeout(poistka, 1200);   // v489: z 3 s - hrac uz appku pouziva a nacitanie by rusilo
   });
   window.addEventListener('load', function () { setTimeout(zapamataj, 1000); });
 })();
@@ -2813,7 +2813,7 @@ document.documentElement.lang = JAZYK_APPKY;
     <input type="file" id="zalohaSubor" accept=".json,application/json" hidden>
     <!-- krok 8c - posledne a cervene (ako Zmazať pri ulozenej hre) -->
     <button id="vymazatVsetko" class="domovPolozka hraZmaz">Vymazať všetky údaje</button>
-    <div id="verzia" hidden>4cb2f06 · 21.12.2026 11:52</div>
+    <div id="verzia" hidden>695c1b6 · 21.12.2026 11:56</div>
   </div>
 </div>
 <script>

@@ -37,21 +37,29 @@ var JAZYK_APPKY = (function () {
   return 'en';
 })();
 document.documentElement.lang = JAZYK_APPKY;
-// Balicek pre Google Play (krok 11, 21.12.2026): po odomknuti telefonu posle Chrome adresu
-// s kotvou #obnova-<cas>, aby Chrome prepocital okno (inak horny pas s otvorom fotoaparatu
-// zostane prazdny). Zmena kotvy stranku nenacita, ale prida zaznam do historie a vyvola
-// popstate - ten sa tu zachyti PRED obsluhou appky (registrovany prvy) a zaznam sa vrati
-// (history.back, jeho popstate sa tiez zahodi). Keby Chrome stranku predsa nacital s kotvou,
-// kotva sa len zmaze.
+// Balicek pre Google Play (krok 11, 21.12.2026): po odomknuti telefonu Chrome v TWA vynecha
+// horny pas s otvorom fotoaparatu - stranka je o vysku listy nizsia (914 -> 880) a hore zostane
+// prazdny pas. Chrome okno prepocita, ked sa zmeni viewport-fit: prepne sa na chvilu na
+// contain a spat na cover (namerane na telefone: 880 -> 914, stranka sa nenacita nanovo).
+// Skusane a zamietnute: SHORT_EDGES, sticky = false, TWA bez uvodnej obrazovky, poslat TWA
+// znova (nacita stranku nanovo), kotva v adrese, Fullscreen API (viď krok 11 docs/plan.md).
+// Len v celej obrazovke a ked chyba viac ako 20 bodov (nie pri klavesnici v poli).
 (function () {
-  var JE = function () { return location.hash.indexOf('#obnova') === 0; };
-  var zahod = 0;
-  window.addEventListener('popstate', function (e) {
-    if (zahod > 0) { zahod--; e.stopImmediatePropagation(); return; }
-    if (JE()) { e.stopImmediatePropagation(); zahod = 1; history.back(); }
+  function oprav() {
+    if (!matchMedia('(display-mode: fullscreen)').matches) return;
+    if (innerHeight >= screen.height - 20) return;
+    var a = document.activeElement;
+    if (a && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) return;
+    var m = document.querySelector('meta[name=viewport]');
+    if (!m) return;
+    var povodne = m.content;
+    m.content = povodne.replace('viewport-fit=cover', 'viewport-fit=contain');
+    setTimeout(function () { m.content = povodne; }, 100);
+  }
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState !== 'visible') return;
+    [400, 1200, 2500].forEach(function (t) { setTimeout(oprav, t); });
   });
-  window.addEventListener('hashchange', function (e) { if (JE() || zahod) e.stopImmediatePropagation(); });
-  if (JE()) history.replaceState(history.state, '', location.pathname + location.search);
 })();
 </script>
 <link rel="manifest" href="manifest.webmanifest">
@@ -2768,7 +2776,7 @@ document.documentElement.lang = JAZYK_APPKY;
     <input type="file" id="zalohaSubor" accept=".json,application/json" hidden>
     <!-- krok 8c - posledne a cervene (ako Zmazať pri ulozenej hre) -->
     <button id="vymazatVsetko" class="domovPolozka hraZmaz">Vymazať všetky údaje</button>
-    <div id="verzia" hidden>91e039b · 21.12.2026 10:38</div>
+    <div id="verzia" hidden>843bdac · 21.12.2026 11:29</div>
   </div>
 </div>
 <script>

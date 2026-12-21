@@ -58,7 +58,7 @@ document.documentElement.lang = JAZYK_APPKY;
   }
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState !== 'visible') return;
-    [400, 1200, 2500].forEach(function (t) { setTimeout(oprav, t); });
+    [100, 400, 1200, 2500].forEach(function (t) { setTimeout(oprav, t); });
   });
 })();
 </script>
@@ -2776,7 +2776,7 @@ document.documentElement.lang = JAZYK_APPKY;
     <input type="file" id="zalohaSubor" accept=".json,application/json" hidden>
     <!-- krok 8c - posledne a cervene (ako Zmazať pri ulozenej hre) -->
     <button id="vymazatVsetko" class="domovPolozka hraZmaz">Vymazať všetky údaje</button>
-    <div id="verzia" hidden>843bdac · 21.12.2026 11:29</div>
+    <div id="verzia" hidden>819fbf8 · 21.12.2026 11:33</div>
   </div>
 </div>
 <script>

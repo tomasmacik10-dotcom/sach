@@ -37,6 +37,22 @@ var JAZYK_APPKY = (function () {
   return 'en';
 })();
 document.documentElement.lang = JAZYK_APPKY;
+// Balicek pre Google Play (krok 11, 21.12.2026): po odomknuti telefonu posle Chrome adresu
+// s kotvou #obnova-<cas>, aby Chrome prepocital okno (inak horny pas s otvorom fotoaparatu
+// zostane prazdny). Zmena kotvy stranku nenacita, ale prida zaznam do historie a vyvola
+// popstate - ten sa tu zachyti PRED obsluhou appky (registrovany prvy) a zaznam sa vrati
+// (history.back, jeho popstate sa tiez zahodi). Keby Chrome stranku predsa nacital s kotvou,
+// kotva sa len zmaze.
+(function () {
+  var JE = function () { return location.hash.indexOf('#obnova') === 0; };
+  var zahod = 0;
+  window.addEventListener('popstate', function (e) {
+    if (zahod > 0) { zahod--; e.stopImmediatePropagation(); return; }
+    if (JE()) { e.stopImmediatePropagation(); zahod = 1; history.back(); }
+  });
+  window.addEventListener('hashchange', function (e) { if (JE() || zahod) e.stopImmediatePropagation(); });
+  if (JE()) history.replaceState(history.state, '', location.pathname + location.search);
+})();
 </script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="ikona-192.png" sizes="192x192">
@@ -2752,7 +2768,7 @@ document.documentElement.lang = JAZYK_APPKY;
     <input type="file" id="zalohaSubor" accept=".json,application/json" hidden>
     <!-- krok 8c - posledne a cervene (ako Zmazať pri ulozenej hre) -->
     <button id="vymazatVsetko" class="domovPolozka hraZmaz">Vymazať všetky údaje</button>
-    <div id="verzia" hidden>815ba7d · 20.12.2026 14:36</div>
+    <div id="verzia" hidden>91e039b · 21.12.2026 10:38</div>
   </div>
 </div>
 <script>

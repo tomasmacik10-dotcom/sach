@@ -71,7 +71,7 @@ document.documentElement.lang = JAZYK_APPKY;
     opravy.push(teraz);
     var povodne = m.content;
     m.content = povodne.replace('viewport-fit=cover', 'viewport-fit=contain');
-    setTimeout(function () { m.content = povodne; }, 300);
+    setTimeout(function () { m.content = povodne; }, 100);   // v491: z 0,3 s (cierny pas pocas prepnutia)
   }
   // Poistka (v488, od v489 po 1,2 s): contain prepne okno Chrome do rezimu „never“ a cover spat na „shortEdges“;
   // niekedy navrat nezaberie, okno zostane „never“ (CIERNY pas hore) a dalsie prepinanie
@@ -86,6 +86,7 @@ document.documentElement.lang = JAZYK_APPKY;
       var naposledy = +sessionStorage.getItem('cc-okno-nacitane') || 0;
       if (Date.now() - naposledy < 60000) return;
       sessionStorage.setItem('cc-okno-nacitane', String(Date.now()));
+      sessionStorage.setItem('cc-okno-pocet', String((+sessionStorage.getItem('cc-okno-pocet') || 0) + 1));
     } catch (e) { return; }
     location.reload();
   }
@@ -2832,7 +2833,7 @@ document.documentElement.lang = JAZYK_APPKY;
     <input type="file" id="zalohaSubor" accept=".json,application/json" hidden>
     <!-- krok 8c - posledne a cervene (ako Zmazať pri ulozenej hre) -->
     <button id="vymazatVsetko" class="domovPolozka hraZmaz">Vymazať všetky údaje</button>
-    <div id="verzia" hidden>53ecff4 · 21.12.2026 12:05</div>
+    <div id="verzia" hidden>fb819b6 · 21.12.2026 12:10</div>
   </div>
 </div>
 <script>

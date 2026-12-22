@@ -2840,7 +2840,7 @@ document.documentElement.lang = JAZYK_APPKY;
     <input type="file" id="zalohaSubor" accept=".json,application/json" hidden>
     <!-- krok 8c - posledne a cervene (ako Zmazať pri ulozenej hre) -->
     <button id="vymazatVsetko" class="domovPolozka hraZmaz">Vymazať všetky údaje</button>
-    <div id="verzia" hidden>c633f41 · 22.12.2026 10:33</div>
+    <div id="verzia" hidden>a7ef31a · 22.12.2026 11:00</div>
   </div>
 </div>
 <script>
@@ -11413,6 +11413,7 @@ function sluzbaSprava(text, i) {
     if (!vidim.has(h.id) && !h.konci && h.posl && Date.now() - h.posl > 5000) sluzbaDokonci(h);
   }
   sluzbaMotory();
+  if (s.otvor) otvorZOznamenia(s.otvor);
   if (s.viac) { clearTimeout(sluzba.casovac); sluzbaPytaj(); }
   else if (sluzba.hry.size) { clearTimeout(sluzba.casovac); sluzba.casovac = setTimeout(sluzbaPytaj, SLUZBA_PYTAJ_MS); }
 }
@@ -12872,6 +12873,16 @@ function navSpat() {
   }
   const kam = navZasobnik.pop();
   if (!kam) return false;
+  if (kam === 'oznamenie') {             // obrazovka, z ktorej odviedlo tuknutie na oznamenie
+    const o = navOznamenie;
+    navOznamenie = o.pred;
+    if (!partiaObal.hidden) zavriPartiu();
+    vyhStav = o.vyhStav;
+    navZaznam = o.navZaznam;
+    navPrechadzanie = o.navPrechadzanie;
+    navZasobnik = [...o.zasobnik, o.typ];
+    return navSpat();
+  }
   const hraPred = partiaKarta._hra;
   navSpatBezi = true;
   try {
@@ -12897,6 +12908,11 @@ function navSpat() {
         ukazObrazovku('hra');
         aktualizujTlacidla(h);
         vykresliDosku(h);
+        dotiahniSupera(h);
+      } else if (h && !navPartiaZ) {
+        // rozohrana hra, z ktorej odviedlo oznamenie, a kartu medzitym pouzilo Prechadzanie
+        navAnalyzaHra = h;
+        obnovHruPoAnalyze();
       } else if (navPartiaZ) {
         const z = navPartiaZ;
         zacniPartiu({ rezim: z.typ === 'koncovka' ? 'pocitac' : z.typ, farba: z.strana, uroven: z.uroven,
@@ -14915,6 +14931,34 @@ function prepVyhHtml(st) {
     [['w', 'bieleho'], ['b', 'čierneho'], ['obaja', 'oboch']].map(([v, t]) =>
       '<button type="button" data-vyh="' + v + '"' + (v === st.vyber ? ' class="zap"' : '') + '>' +
       T(t) + (v === moja ? ' ' + T('(moje)') : '') + '</button>').join('') + '</span></span>';
+}
+
+// ---------- tuknutie na oznamenie o konci vyhodnotenia (22.12.2026, navrh pouzivatela) ----------
+// > `kam` = id hry (Prehlad jej vyhodnotenia) alebo 'zoznam' (Ulozene hry - viac hier, alebo hra
+// > medzitym zmazana); balicek ho posle raz v odpovedi na #SLUZBA_STAV. Otvorenie appky ikonou
+// > obrazovku nemeni. Terajsi stav sa odlozi a sipka spat ('oznamenie' v zasobniku) ho vrati -
+// > aj rozohranu hru a prezerane vyhodnotenie inej hry.
+var navOznamenie = null;
+async function otvorZOznamenia(kam) {
+  const z = kam === 'zoznam' ? null : await nacitajHru(kam).catch(() => null);
+  const obr = document.body.dataset.obrazovka;
+  if (importBezi) return;              // prebiehajuci import nezastavovat
+  if (z ? obr === 'vyhodnotenie' && vyhStav && vyhStav.z.id === z.id && !horneOkno() : obr === 'ulozene') return;
+  zavriZoznam();
+  if (!otazkaDialog.hidden) zavriOtazku(false);
+  OKNA.forEach(([okno]) => { okno.hidden = true; });
+  const typ = navTyp(), hra = partiaKarta._hra;
+  if (typ === 'partia') { navPartiaHra = hra; navPartiaZ = null; }
+  navOznamenie = { pred: navOznamenie, typ, zasobnik: navZasobnik, vyhStav,
+    navZaznam: typ === 'zaznam' ? { z: hra.zaznam, krok: hra.tahyKrok } : navZaznam,
+    navPrechadzanie: typ === 'prechadzanie' ? hra.tahyKrok : navPrechadzanie };
+  if (obr === 'hra') zavriPartiu();
+  else { if (obr === 'ulohy' && aktivna) zastavAnalyzuPreKartu(aktivna); zavriAi(); }
+  navSpatBezi = true;                  // zasobnik sa nastavi tu
+  try { if (z) ukazPrehlad(z); else ukazUlozene(); } finally { navSpatBezi = false; }
+  if (typ && typ !== 'domov') navZasobnik = ['oznamenie'];
+  else { navZasobnik = []; navOznamenie = null; }
+  navObnovSpat();
 }
 
 async function ukazPrehlad(z) {

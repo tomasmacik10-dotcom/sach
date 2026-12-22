@@ -2840,7 +2840,7 @@ document.documentElement.lang = JAZYK_APPKY;
     <input type="file" id="zalohaSubor" accept=".json,application/json" hidden>
     <!-- krok 8c - posledne a cervene (ako Zmazať pri ulozenej hre) -->
     <button id="vymazatVsetko" class="domovPolozka hraZmaz">Vymazať všetky údaje</button>
-    <div id="verzia" hidden>2b8863d · 21.12.2026 22:54</div>
+    <div id="verzia" hidden>60d8762 · 21.12.2026 23:46</div>
   </div>
 </div>
 <script>
@@ -9722,6 +9722,39 @@ let nativneCislo = 0;
 const nativnyCakajuci = [];
 
 let nativnyZlyhal = false;       // natívny motor sa nespustil - uz len WASM
+// > OBNOVA SPOJENIA (21.12.2026): Android smie proces balicka v pozadi ukoncit, stranka v Chrome
+// > pritom zije dalej a spravy posiela do prazdna (motor mlcal 20-25 s). Po navrate na obrazovku
+// > preto posle '#PING'; bez odpovede do NATIVNY_PING_MS proces znova prebudi (kratka neviditelna
+// > aktivita balicka, odkaz intent:) a ten tej istej stranke posle novy kanal - bez nacitania,
+// > na telefone za 0,3 s. Ked nepride do NATIVNY_OBNOVA_MS, pocita sa vo WASM. Kanal, ktory pride
+// > neskor, motory vrati na natívne (_naNativny). Balicek to vie od verzie 2 ('#NATIVNY 2 <nazov>').
+const NATIVNY_PING_MS = 600, NATIVNY_OBNOVA_MS = 1500;
+let nativnaVerzia = 1, nativnyBalik = '';
+let nativnyPosl = 0;             // cas poslednej spravy z terajsieho kanala
+let nativnaSkuska = 0;           // casovac beziacej skusky spojenia
+const vsetkyMotory = new Set();  // zive MotorObal (natívne aj WASM)
+function overSpojenie() {
+  if (!nativnyPort || nativnaVerzia < 2 || nativnaSkuska || document.visibilityState !== 'visible') return;
+  const port = nativnyPort, od = Date.now();
+  nativnyPosl = 0;
+  const zije = () => nativnyPort !== port || nativnyPosl >= od;
+  try { port.postMessage('#PING'); } catch (e) { /* rozhodne casovac */ }
+  nativnaSkuska = setTimeout(() => {
+    nativnaSkuska = 0;
+    if (zije() || document.visibilityState !== 'visible') return;
+    location.href = 'intent:#Intent;action=app.chesschill.SPOJENIE;package=' + nativnyBalik + ';end';
+    nativnaSkuska = setTimeout(() => {
+      nativnaSkuska = 0;
+      if (!zije()) nativnyStrateny();
+    }, NATIVNY_OBNOVA_MS - NATIVNY_PING_MS);
+  }, NATIVNY_PING_MS);
+}
+function nativnyStrateny() {
+  nativnyStav = 'nie';
+  for (const o of [...nativneMotory.values()]) o._zlyhanie(true);
+  sluzbaZlyhala();
+}
+document.addEventListener('visibilitychange', overSpojenie);
 function nativnyRozhodni(ano) {
   // kanal, ktory pride neskor nez za NATIVNY_CAKAM_MS, dostanu aspon dalsie motory
   if (ano && nativnyStav === 'nie' && !nativnyZlyhal) { nativnyStav = 'ano'; return; }
@@ -9744,11 +9777,18 @@ function nativnaSprava(text) {
 // overene na telefone 20.12.2026); '#NATIVNY' od appky pride az cez samotny port. Pocuva sa
 // vzdy, nie len pri BALICEK - prva navsteva po aktualizacii mohla bezat este zo starej verzie
 // (referrer ma len spustenie appky, nie obnovenie stranky).
-function nativnyPrijmi(port) {
+function nativnyPrijmi(port, sprava) {
+  const prve = nativnyStav === 'cakam';
+  const v = /^#NATIVNY (\d+) (app\.chesschill[a-z.]*)$/.exec(sprava);
+  nativnaVerzia = v ? Number(v[1]) : 1;
+  nativnyBalik = v ? v[2] : '';
+  nativnyPosl = Date.now();
   nativnyPort = port;
   try { sessionStorage.setItem('cc-balicek', '1'); } catch (e) {}
   port.postMessage('#RESET');
   nativnyRozhodni(true);
+  // novy kanal pri otvorenej stranke: motory pokracuju v novom procese
+  if (!prve && nativnyStav === 'ano') for (const o of [...vsetkyMotory]) o._naNativny();
   sluzbaPripojena();         // vie balicek vyhodnocovat v sluzbe? su v nej vysledky? (11c2)
 }
 window.addEventListener('message', (e) => {
@@ -9758,11 +9798,11 @@ window.addEventListener('message', (e) => {
   if (!String(e.origin).startsWith('android-app://') && !d.startsWith('#NATIVNY')) return;
   port.onmessage = (ev) => {
     const s = String(ev.data);
-    if (s.startsWith('#NATIVNY')) nativnyPrijmi(port);
-    else if (port === nativnyPort) nativnaSprava(s);
+    if (s.startsWith('#NATIVNY')) nativnyPrijmi(port, s);
+    else if (port === nativnyPort) { nativnyPosl = Date.now(); nativnaSprava(s); }
   };
   if (port.start) port.start();
-  if (d.startsWith('#NATIVNY')) nativnyPrijmi(port);
+  if (d.startsWith('#NATIVNY')) nativnyPrijmi(port, d);
 });
 if (BALICEK) setTimeout(() => nativnyRozhodni(false), NATIVNY_CAKAM_MS);
 
@@ -9781,8 +9821,10 @@ class MotorObal {
     // spadne) - obal potom prejde na WASM a zopakuje nastavenia a rozpracovanu poziadavku
     this._nastavenia = new Map();   // setoption podla mena - posledna hodnota
     this._rozpracovane = [];        // prikazy od poslednej ukoncenej odpovede
-    this._caka = false;             // caka sa na odpoved (go, isready, uci)
+    this._ocak = [];                // ocakavane konce odpovedi (go -> bestmove, isready, uci)
+    this._prejst = false;           // po dokonceni odpovede z WASM spat na natívny motor
     this._posledny = Date.now();    // cas poslednej odpovede (alebo zaciatku cakania)
+    vsetkyMotory.add(this);
     if (nativnyStav === 'cakam') nativnyCakajuci.push(this);
     else this._rozhodni();
   }
@@ -9800,7 +9842,11 @@ class MotorObal {
     try { w = new Worker('stockfish.js'); } catch (e) { this._chyba(e); return; }
     this._w = w;
     w.onerror = (e) => this._chyba(e);
-    w.onmessage = (e) => this._dorucit(e.data);
+    w.onmessage = (e) => {
+      if (this._w !== w) return;       // medzitym uz natívny motor
+      if (this._ukoncene(e.data) && this._prejst && !this._ocak.length) this._naNativny();
+      this._dorucit(e.data);
+    };
     for (const t of this._fronta) w.postMessage(t);
     this._fronta = [];
   }
@@ -9813,18 +9859,43 @@ class MotorObal {
     for (const r of text.split('\n')) {
       if (r.startsWith('#CHYBA')) { this._zlyhanie(); return; }
       if (!this._ziva) { this._ziva = true; this._fronta = []; }
-      if (/^(bestmove|readyok|uciok)/.test(r)) { this._rozpracovane = []; this._caka = false; }
+      this._ukoncene(r);
       if (r) this._dorucit(r);
     }
   }
+  // Koniec odpovede? Rozpracovane prikazy sa zahodia, az ked su zodpovedane vsetky.
+  _ukoncene(r) {
+    const m = /^(bestmove|readyok|uciok)/.exec(r);
+    if (!m) return false;
+    const i = this._ocak.indexOf(m[1]);
+    if (i >= 0) this._ocak.splice(i, 1);
+    if (!this._ocak.length) this._rozpracovane = [];
+    return true;
+  }
+  // Kanal sa obnovil: novy natívny motor s tymi istymi nastaveniami a rozpracovanou poziadavkou.
+  // Beziaci vypocet vo WASM sa necha dobehnut (vysledok je rovnaky).
+  _naNativny() {
+    if (this._koniec) return;
+    if (this._w && this._ocak.length) { this._prejst = true; return; }
+    this._prejst = false;
+    if (this._w) { this._w.terminate(); this._w = null; }
+    if (this._cislo) nativneMotory.delete(this._cislo);
+    this._cislo = ++nativneCislo;
+    nativneMotory.set(this._cislo, this);
+    this._ziva = false;
+    this._posledny = Date.now();
+    this._fronta = [...this._nastavenia.values(), ...this._rozpracovane];
+    for (const t of this._fronta) this._posliNativne(t);
+  }
   // Natívny motor skoncil alebo neodpoveda: dalej WASM (aj dalsie motory). Pred prvou
   // odpovedou sa zopakuje vsetko, potom 'uci', nastavenia a rozpracovana poziadavka.
-  _zlyhanie() {
+  // `docasne` = len stratene spojenie, po jeho obnove sa vrati natívny.
+  _zlyhanie(docasne) {
     if (this._w || this._koniec) return;
     nativnyStav = 'nie';
-    nativnyZlyhal = true;
+    if (!docasne) nativnyZlyhal = true;
     if (this._ziva) {
-      this._fronta = ['uci', ...this._nastavenia.values(), ...this._rozpracovane];
+      this._fronta = [...this._nastavenia.values(), ...this._rozpracovane];
     }
     this._naWorker();
   }
@@ -9836,13 +9907,17 @@ class MotorObal {
   _chyba(e) { if (this.onerror) this.onerror(e); }
   postMessage(t) {
     if (this._koniec) return;
-    if (this._w) { this._w.postMessage(t); return; }
     for (const r of String(t).split('\n')) {
       const m = /^setoption name (.+?) value /.exec(r);
       if (m) this._nastavenia.set(m[1], r);
-      if (/^(go|isready|uci)\b/.test(r) && !this._caka) { this._caka = true; this._posledny = Date.now(); }
+      const c = /^(go|isready|uci)\b/.exec(r);
+      if (c) {
+        if (!this._ocak.length) this._posledny = Date.now();
+        this._ocak.push({ go: 'bestmove', isready: 'readyok', uci: 'uciok' }[c[1]]);
+      }
     }
     this._rozpracovane.push(t);
+    if (this._w) { this._w.postMessage(t); return; }
     if (!this._ziva) this._fronta.push(t);
     if (this._cislo) this._posliNativne(t);
   }
@@ -9853,6 +9928,7 @@ class MotorObal {
   }
   terminate() {
     this._koniec = true;
+    vsetkyMotory.delete(this);
     if (this._w) this._w.terminate();
     else if (this._cislo) { this._posliNativne('#KONIEC'); nativneMotory.delete(this._cislo); }
   }
@@ -9870,9 +9946,9 @@ const NATIVNY_TICHO_MS = 20000;
     const teraz = Date.now();
     let mrtvy = false;
     for (const o of nativneMotory.values()) {
-      if (o._caka && teraz - o._posledny > NATIVNY_TICHO_MS) mrtvy = true;
+      if (o._ocak.length && teraz - o._posledny > NATIVNY_TICHO_MS) mrtvy = true;
     }
-    if (mrtvy) for (const o of [...nativneMotory.values()]) o._zlyhanie();
+    if (mrtvy) { nativnyStrateny(); overSpojenie(); }
   }, 5000);
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState !== 'visible') return;

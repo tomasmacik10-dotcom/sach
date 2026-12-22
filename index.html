@@ -2840,7 +2840,7 @@ document.documentElement.lang = JAZYK_APPKY;
     <input type="file" id="zalohaSubor" accept=".json,application/json" hidden>
     <!-- krok 8c - posledne a cervene (ako Zmazať pri ulozenej hre) -->
     <button id="vymazatVsetko" class="domovPolozka hraZmaz">Vymazať všetky údaje</button>
-    <div id="verzia" hidden>60d8762 · 21.12.2026 23:46</div>
+    <div id="verzia" hidden>de215a7 · 22.12.2026 09:42</div>
   </div>
 </div>
 <script>
@@ -10307,8 +10307,12 @@ async function nacitajTrvaluPamat() {
   try {
     const s = await fetch('otvorenia.json').then((o) => o.ok ? o.json() : null);
     if (s && s.motor === MOTOR_ID && s.kluce === 'h' && Array.isArray(s.polozky)) {
-      for (const [kluc, info, pv, najlepsi, hlbka] of s.polozky) {
-        trvalaPamat.set(kluc, { r: { info, pv: pv ? pv.split(' ') : [], najlepsi, hlbka }, t: 0, subor: true });
+      // 6. prvok (22.12.2026) = pvDlha; bez neho sa koniec linie pre Ukázať pokračovanie lisil
+      // podla toho, ci sa subor pri starte stihol nacitat pred prvym vypoctom
+      for (const [kluc, info, pv, najlepsi, hlbka, dlha] of s.polozky) {
+        const r = { info, pv: pv ? pv.split(' ') : [], najlepsi, hlbka };
+        if (dlha) r.pvDlha = dlha.split(' ');
+        trvalaPamat.set(kluc, { r, t: 0, subor: true });
       }
     }
   } catch (e) {}

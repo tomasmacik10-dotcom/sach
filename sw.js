@@ -1,5 +1,5 @@
 // Drzi stranku v telefone, aby fungovala aj bez signalu.
-const CACHE = 'sachove-ulohy-1797893205';
+const CACHE = 'sachove-ulohy-1797928977';
 // './index.html' tu od 17.12.2026 NIE JE: Cloudflare Pages ho presmeruje (308) na './'
 // a presmerovanu odpoved Chrome pri otvoreni appky odmietne (ERR_FAILED v nainstalovanej
 // appke, ktora sa spustala z ./index.html). Stranka je ulozena pod './'.
@@ -8,7 +8,7 @@ const SUBORY = ['./', './manifest.webmanifest',
 // Motor ma VLASTNU cache pomenovanu podla obsahu svojich suborov (od 8.10.2026, Stockfish 19
 // ma 1,8 MB): CACHE sa meni s kazdou generaciou a motor by sa inak stahoval po kazdom
 // nasadeni odznova. Novy motor = nove meno, stara cache sa pri aktivacii zmaze.
-const CACHE_MOTORA = 'sachove-motor-cd530c1';
+const CACHE_MOTORA = 'sachove-motor-aeecb1f';
 // otvorenia.json (30.11.2026) - vopred vypocitane hodnotenia, patria k motoru; meno cache
 // sa pocita aj z neho, takze novy subor otvoreni sa stiahne
 const MOTOR = ['./stockfish.js', './stockfish.wasm', './otvorenia.json'];

@@ -48,7 +48,10 @@ document.documentElement.lang = JAZYK_APPKY;
 // sirke mala, aj s vyskou obrazovky (raz bol po odomknuti hore cierny pas a oprava nezabrala -
 // pravdepodobne hlasila mensiu aj obrazovku). Kontrola po nacitani a po zmene velkosti (v487)
 // bola v488 zrusena - sposobovala cierny pas hned po spusteni.
+// > LEN ANDROID (23.12.2026): nainstalovana appka na iPhone hlasi celu obrazovku tiez, ale lista
+// > s hodinami jej zostava, takze je vzdy o ~47 bodov nizsia - poistka by ju po navrate znova nacitala.
 (function () {
+  if (!/Android/.test(navigator.userAgent)) return;
   var najviac = {}, opravy = [];
   function zapamataj() {
     var w = innerWidth;
@@ -487,6 +490,9 @@ document.documentElement.lang = JAZYK_APPKY;
   @media (max-width: 400px) {
     .hrat-riadok, .volna-riadok, .fenRiadok, .editorRiadok { column-gap: .25rem; }
     .radVpravo { gap: .25rem; }
+    /* 23.12.2026: na iPhone 13 (390 bodov, pismo sirsie nez na Windows) chybali v ulohe asi
+       2 body a ‹ › ⋮ spadli do tretieho radu */
+    #ulohy .hrat-riadok > button { padding-inline: .5rem; }
   }
   .hrat-riadok button, .volna-riadok button, .fenRiadok button, .editorRiadok button,
   .volna { font-size: .875rem; opacity: var(--tlmene); }
@@ -1834,6 +1840,13 @@ document.documentElement.lang = JAZYK_APPKY;
     body { padding-top: calc(.5rem + var(--vrch)); }
     #partiaDialog, #fenDialog, #infoDialog, #otazkaDialog, #volbaDialog, #koncVolbaDialog, #tempoDialog, #pgnDialog, #importDialog, #filterDialog, #miestoDialog, #hromDialog, #chybyDialog, #zalohaDialog, #vymazatDialog { padding-top: calc(1.5rem + var(--vrch)); }
   }
+  /* iPhone a iPad (23.12.2026): listu s hodinami webova appka skryt nevie a stranka zacina az
+     pod nou, hoci sa hlasi ako fullscreen - rezerva pre fotoaparat Androidu by tam bola navyse
+     (na snimke 94 bodov namiesto ~55). Zostava len vyrez, ktory iOS hlasi sam: keby stranka
+     raz siahala pod listu, --vrch bude jeho vyska. -webkit-touch-callout pozna len iOS. */
+  @supports (-webkit-touch-callout: none) {
+    :root { --vrch-fullscreen: 0px; }
+  }
   /* Siroke okno (PC, tablet na sirku - 7.11.2026, krok 1d): vlavo hlavicka a pod nou
      sachovnica, vpravo spolocny priestor (stavova veta navrchu, ako na mobile) a dole oba
      rady tlacidiel - priestor zacina zarovno s vrchom sachovnice (vedla hlavicky je vpravo
@@ -2842,7 +2855,7 @@ document.documentElement.lang = JAZYK_APPKY;
     <input type="file" id="zalohaSubor" accept=".json,application/json" hidden>
     <!-- krok 8c - posledne a cervene (ako Zmazať pri ulozenej hre) -->
     <button id="vymazatVsetko" class="domovPolozka hraZmaz">Vymazať všetky údaje</button>
-    <div id="verzia" hidden>2e02134 · 23.12.2026 19:36</div>
+    <div id="verzia" hidden>72b3f8c · 23.12.2026 20:18</div>
   </div>
 </div>
 <script>

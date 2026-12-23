@@ -1,4 +1,8 @@
 [
-  {"relation":["delegate_permission/common.handle_all_urls","delegate_permission/common.use_as_origin"],"target":{"namespace":"android_app","package_name":"app.chesschill","sha256_cert_fingerprints":["3B:23:10:0C:00:2D:44:C3:01:FF:A7:AF:38:E3:75:D9:10:61:BF:DF:8A:A0:64:4C:32:24:00:90:25:F9:2C:A0"]}},
-  {"relation":["delegate_permission/common.handle_all_urls","delegate_permission/common.use_as_origin"],"target":{"namespace":"android_app","package_name":"app.chesschill.skuska","sha256_cert_fingerprints":["40:AD:B3:21:FA:D2:C5:B0:06:37:AE:3D:38:F1:5E:3C:8E:6C:28:22:2A:5C:DD:4C:7E:E2:50:47:5F:BB:DD:C9"]}}
+  {"relation":["delegate_permission/common.handle_all_urls","delegate_permission/common.use_as_origin"],"target":{"namespace":"android_app","package_name":"app.chesschill","sha256_cert_fingerprints":[
+    "C6:D7:65:6C:D3:49:17:8F:D4:48:06:D5:A0:13:CC:3D:1B:93:FD:9F:FF:60:DC:21:E0:A7:0B:F0:55:82:41:70",
+    "3E:D0:3A:62:BB:CE:6E:A7:58:B6:CA:75:F2:71:6E:AE:FB:C2:E7:EB:99:BB:F2:B7:16:A0:F5:C6:F4:D7:86:F7",
+    "1C:3E:28:E7:87:F0:40:10:7F:8E:9B:21:47:36:7A:16:EF:69:B9:0D:F1:06:CE:BF:98:9B:BC:57:85:EC:FA:79",
+    "3B:23:10:0C:00:2D:44:C3:01:FF:A7:AF:38:E3:75:D9:10:61:BF:DF:8A:A0:64:4C:32:24:00:90:25:F9:2C:A0"
+  ]}}
 ]

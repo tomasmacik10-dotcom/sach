@@ -2842,7 +2842,7 @@ document.documentElement.lang = JAZYK_APPKY;
     <input type="file" id="zalohaSubor" accept=".json,application/json" hidden>
     <!-- krok 8c - posledne a cervene (ako Zmazať pri ulozenej hre) -->
     <button id="vymazatVsetko" class="domovPolozka hraZmaz">Vymazať všetky údaje</button>
-    <div id="verzia" hidden>c49583a · 23.12.2026 17:38</div>
+    <div id="verzia" hidden>2e02134 · 23.12.2026 19:36</div>
   </div>
 </div>
 <script>
@@ -9753,8 +9753,23 @@ let nativnaVerzia = 1, nativnyBalik = '';
 let nativnyPosl = 0;             // cas poslednej spravy z terajsieho kanala
 let nativnaSkuska = 0;           // casovac beziacej skusky spojenia
 const vsetkyMotory = new Set();  // zive MotorObal (natívne aj WASM)
+// > KANAL VOBEC NEPRISIEL (23.12.2026): stranka sa obnovila (sama ju nacital Chrome, zmena
+// > jazyka…), ked proces balicka nebezal - nema kto poslat port a appka by ostala na WASM a bez
+// > sluzby, kym stranka v Chrome zije. Preto si balicek zavola tym istym odkazom: pri najblizsom
+// > tuknuti hraca (najskor NATIVNY_ZAVOLAJ_MS od nacitania, potom raz za 5 s) a pri navrate na
+// > obrazovku. Casovacom sa to neda - bez tuknutia Chrome odkaz intent: zablokuje (namerane).
+const NATIVNY_ZAVOLAJ_MS = 2500;
+let nativnyVolane = NATIVNY_ZAVOLAJ_MS - 5000;      // performance.now() posledneho zavolania
+function zavolajBalicek() {
+  if (!BALICEK || nativnyPort || nativnyZlyhal || document.visibilityState !== 'visible') return;
+  if (performance.now() - nativnyVolane < 5000) return;
+  nativnyVolane = performance.now();
+  location.href = 'intent:#Intent;action=app.chesschill.SPOJENIE;package=app.chesschill;end';
+}
+if (BALICEK) document.addEventListener('pointerup', zavolajBalicek, true);
 function overSpojenie() {
-  if (!nativnyPort || nativnaVerzia < 2 || nativnaSkuska || document.visibilityState !== 'visible') return;
+  if (!nativnyPort) { zavolajBalicek(); return; }
+  if (nativnaVerzia < 2 || nativnaSkuska || document.visibilityState !== 'visible') return;
   const port = nativnyPort, od = Date.now();
   nativnyPosl = 0;
   const zije = () => nativnyPort !== port || nativnyPosl >= od;
@@ -17962,7 +17977,7 @@ document.getElementById('nahlasit').addEventListener('click', () => {
 // (Python, pri KONTAKT_MAIL) v novej karte. Na webe je to v poriadku; v balicku pre Google
 // Play externy odkaz na platbu zasady nedovoluju - tam ho musi nahradit Play Billing
 // (Digital Goods API v TWA), viď docs/plan-google-play.md.
-const PODPORA_URL = "https://example.com/doplnit";
+const PODPORA_URL = "https://ko-fi.com/chesschill";
 // > VERZIA APPKY (23.12.2026, krok 12a): web / nainstalovana webova appka / balicek z Google Play.
 // > Zistuje sa az pri otvoreni okna - kanal balicka sa moze pripojit aj neskor nez stranka.
 const jeBalicek = () => {

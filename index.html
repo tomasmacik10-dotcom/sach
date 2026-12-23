@@ -2842,7 +2842,7 @@ document.documentElement.lang = JAZYK_APPKY;
     <input type="file" id="zalohaSubor" accept=".json,application/json" hidden>
     <!-- krok 8c - posledne a cervene (ako Zmazať pri ulozenej hre) -->
     <button id="vymazatVsetko" class="domovPolozka hraZmaz">Vymazať všetky údaje</button>
-    <div id="verzia" hidden>9a3c917 · 22.12.2026 13:44</div>
+    <div id="verzia" hidden>82e41c0 · 23.12.2026 15:49</div>
   </div>
 </div>
 <script>
@@ -11454,12 +11454,7 @@ async function sluzbaVyhodnot(z, hrom, naPercent) {
     sluzbaPosliHru(h, z);
     sluzba.motory = 0;
     sluzbaMotory();
-    try {                             // otazka na oznamenia raz, pri prvom vyhodnoteni
-      if (!localStorage.getItem('cc-oznamenia')) {
-        localStorage.setItem('cc-oznamenia', '1');
-        sluzbaPosli('#SLUZBA_OPRAVNENIE');
-      }
-    } catch (e) { /* bez uloziska */ }
+    sluzbaPosli('#SLUZBA_OPRAVNENIE');     // ci sa uz pytal, si pamata balicek (Ziadost.java)
     sluzbaPytaj();
     sluzbaDomov();
   }

@@ -16,7 +16,7 @@
      z manifestu (viď komentar pri MANIFEST).
      Plati to len tam, kde je lista naozaj priesvitna; kde nie je, `cover` neurobi nic
      a `env(safe-area-inset-*)` vrati nuly, takze to nic nepokazi. -->
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <!-- Jazyk appky sa urcuje UZ TU, nie az v skripte na konci stranky (do 7.11.2026 sa podla
      neho vyberal manifest, dnes je jeden). Pravidlo je to iste, ake opisuje docs/preklad.md:
      ulozena volba, inak jazyk zariadenia, inak anglictina. PREKLAD_JS si odtialto berie
@@ -303,8 +303,8 @@ document.documentElement.lang = JAZYK_APPKY;
      vidiet. */
   /* touch-action: bez neho si prehliadac na dotykovom zariadeni vodorovne tiahnutie prstom
      zoberie ako gesto pre seba (a swipe poslal `pointercancel` skor, nez prekrocil prah).
-     `pan-y` mu necha zvisle rolovanie, `pinch-zoom` moznost priblizit si dosku. */
-  #ulohy { touch-action: pan-y pinch-zoom; }
+     `pan-y` mu necha zvisle rolovanie. */
+  #ulohy { touch-action: pan-y; }
   #ulohy .p { display: none; }
   #ulohy .p.aktivna { display: block; }
   .p { padding: 0; }
@@ -348,7 +348,11 @@ document.documentElement.lang = JAZYK_APPKY;
      > citatelny. Plna svetlohneda by s rovnako svetlym textom splynula.
      > Dlazdice premeny (.premenaVolba, od 6.11.2026 stlpec na sachovnici) nesu farbu pola - nemenia sa,
      > inak by na okamih zmenili farbu pola, ktore ukazuju. */
-  html { -webkit-tap-highlight-color: transparent; }
+  /* Zoom stranky je vypnuty (24.12.2026, rozhodnutie pouzivatela - na iPhone zostala stranka
+     priblizena a vyzerala orezana). Android: maximum-scale vo viewporte; iPhone ho pri dvoch
+     prstoch ignoruje, tam to robi touch-action a gesturestart, maximum-scale len zakaze
+     samovolne priblizenie pri tuknuti do pola. Zoom grafu vyhodnotenia ide mimo toho. */
+  html { -webkit-tap-highlight-color: transparent; touch-action: pan-x pan-y; }
   /* Styri vstupy na domovskej obrazovke (.domovVolba) ho nemaju: kazdy hned otvori dialog
      alebo inu obrazovku a podfarbenie potom preblikovalo pod dialogom (6.10.2026). */
   button:not(.premenaVolba):not(.domovVolba):active { background-color: rgba(237, 218, 184, .18); }
@@ -586,7 +590,7 @@ document.documentElement.lang = JAZYK_APPKY;
   .p.partia.rezimVyh .zaznamTahy::-webkit-scrollbar { display: none; }
   /* swipe do strany = predosly / dalsi tah (5.12.2026, viď swipePrechadzania) - aj na
      sachovnici; riadok tahov si vodorovny posun prstom necha */
-  .p.partia.rezimZaznam, .p.partia.rezimZaznam .doska { touch-action: pan-y pinch-zoom; }
+  .p.partia.rezimZaznam, .p.partia.rezimZaznam .doska { touch-action: pan-y; }
   .p.partia.rezimVyh .zaznamTahy { touch-action: pan-x; }
   .prepObal { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
   .prepNadpis { font-size: .875rem; }
@@ -1897,7 +1901,7 @@ document.documentElement.lang = JAZYK_APPKY;
     /* contain: size - dlhy text nesmie natiahnut pruzny riadok 2 (roluje sa vnutri) */
     body[data-obrazovka="ulohy"] .spolocneMiesto, body[data-obrazovka="hra"] .spolocneMiesto {
       grid-column: 2; grid-row: 2; min-height: 0; overflow-y: auto; contain: size;
-      touch-action: pan-y pinch-zoom; }
+      touch-action: pan-y; }
     body[data-obrazovka="ulohy"] .dolneMiesto, body[data-obrazovka="hra"] .dolneMiesto {
       display: none; }
     body[data-obrazovka="ulohy"] .volna-riadok, body[data-obrazovka="hra"] .volna-riadok {
@@ -2855,7 +2859,7 @@ document.documentElement.lang = JAZYK_APPKY;
     <input type="file" id="zalohaSubor" accept=".json,application/json" hidden>
     <!-- krok 8c - posledne a cervene (ako Zmazať pri ulozenej hre) -->
     <button id="vymazatVsetko" class="domovPolozka hraZmaz">Vymazať všetky údaje</button>
-    <div id="verzia" hidden>72b3f8c · 23.12.2026 20:18</div>
+    <div id="verzia" hidden>e504f3a · 24.12.2026 12:09</div>
   </div>
 </div>
 <script>
@@ -4907,13 +4911,16 @@ prepniSadu.addEventListener('click', async () => {
 // > zariadeni to podstatne: len co prehliadac vyhodnoti tiahnutie prstom ako rolovanie,
 // > posle `pointercancel` a ziadny `pointerup` uz nepride. Prva verzia cakala na `pointerup`
 // > a na mobile preto nefungovala vobec, hoci mysou na pocitaci fungovala spolahlivo.
-// > Druha polovica opravy je `touch-action: pan-y pinch-zoom` na #ulohy (viď CSS):
+// > Druha polovica opravy je `touch-action: pan-y` na #ulohy (viď CSS):
 // > bez nej si prehliadac vodorovne gesto zoberie skor, nez staci prekrocit prah.
 const SWIPE_MIN = 60;        // kratsie potiahnutie je siahnutie vedla, nie swipnutie
 const SWIPE_POMER = 1.5;     // vodorovne musi vyrazne prevazit, inak je to rolovanie
 let swipeOd = null;
 
 const ulohyEl = document.getElementById('ulohy');
+
+// zoom stranky dvoma prstami na iPhone (udalost pozna len Safari), viď touch-action na html
+document.addEventListener('gesturestart', (e) => e.preventDefault());
 
 ulohyEl.addEventListener('pointerdown', (e) => {
   swipeOd = e.target.closest('.doska') ? null : { x: e.clientX, y: e.clientY };
@@ -9769,20 +9776,32 @@ const vsetkyMotory = new Set();  // zive MotorObal (natívne aj WASM)
 // > KANAL VOBEC NEPRISIEL (23.12.2026): stranka sa obnovila (sama ju nacital Chrome, zmena
 // > jazyka…), ked proces balicka nebezal - nema kto poslat port a appka by ostala na WASM a bez
 // > sluzby, kym stranka v Chrome zije. Preto si balicek zavola tym istym odkazom: pri najblizsom
-// > tuknuti hraca (najskor NATIVNY_ZAVOLAJ_MS od nacitania, potom raz za 5 s) a pri navrate na
-// > obrazovku. Casovacom sa to neda - bez tuknutia Chrome odkaz intent: zablokuje (namerane).
+// > tuknuti hraca (najskor NATIVNY_ZAVOLAJ_MS od nacitania, potom raz za 5 s). Casovacom sa to
+// > neda - bez tuknutia Chrome odkaz intent: zablokuje (namerane).
+// > LEN PRI TUKNUTI (24.12.2026, do v510 aj pri navrate na obrazovku): v stranke, ktoru Chrome
+// > obnovil, ukazal pri odkaze bez tuknutia otazku "Chcete pokračovať do aplikácie Chess Chill?"
+// > (hlasene, zopakovane na telefone). Preto ani prebudenie po '#PING' v obnovenej stranke nejde
+// > samo - motor zatial prejde na WASM a balicek sa zavola pri tuknuti.
+const OBNOVENA = (() => {
+  try { return performance.getEntriesByType('navigation')[0].type !== 'navigate'; }
+  catch (e) { return true; }
+})();
 const NATIVNY_ZAVOLAJ_MS = 2500;
 let nativnyVolane = NATIVNY_ZAVOLAJ_MS - 5000;      // performance.now() posledneho zavolania
+// Ked Chrome po vlastnom restarte volajucu appku uz nepozna, kanal nepride nikdy (namerane) -
+// po troch pokusoch bez spojenia sa uz nevola, ostane WASM do noveho spustenia appky.
+const NATIVNY_POKUSY = 3;
+let nativnyPokusy = 0;
 function zavolajBalicek() {
   if (!BALICEK || nativnyPort || nativnyZlyhal || document.visibilityState !== 'visible') return;
-  if (performance.now() - nativnyVolane < 5000) return;
+  if (nativnyPokusy >= NATIVNY_POKUSY || performance.now() - nativnyVolane < 5000) return;
+  nativnyPokusy++;
   nativnyVolane = performance.now();
   location.href = 'intent:#Intent;action=app.chesschill.SPOJENIE;package=app.chesschill;end';
 }
 if (BALICEK) document.addEventListener('pointerup', zavolajBalicek, true);
 function overSpojenie() {
-  if (!nativnyPort) { zavolajBalicek(); return; }
-  if (nativnaVerzia < 2 || nativnaSkuska || document.visibilityState !== 'visible') return;
+  if (!nativnyPort || nativnaVerzia < 2 || nativnaSkuska || document.visibilityState !== 'visible') return;
   const port = nativnyPort, od = Date.now();
   nativnyPosl = 0;
   const zije = () => nativnyPort !== port || nativnyPosl >= od;
@@ -9790,6 +9809,7 @@ function overSpojenie() {
   nativnaSkuska = setTimeout(() => {
     nativnaSkuska = 0;
     if (zije() || document.visibilityState !== 'visible') return;
+    if (BALICEK && OBNOVENA) { nativnyPort = null; nativnyStrateny(); return; }
     location.href = 'intent:#Intent;action=app.chesschill.SPOJENIE;package=' + nativnyBalik + ';end';
     nativnaSkuska = setTimeout(() => {
       nativnaSkuska = 0;
@@ -9832,6 +9852,7 @@ function nativnyPrijmi(port, sprava) {
   nativnyBalik = v ? v[2] : '';
   nativnyPosl = Date.now();
   nativnyPort = port;
+  nativnyPokusy = 0;
   try { sessionStorage.setItem('cc-balicek', '1'); } catch (e) {}
   port.postMessage('#RESET');
   nativnyRozhodni(true);

@@ -80,6 +80,7 @@ document.documentElement.lang = JAZYK_APPKY;
   // niekedy navrat nezaberie, okno zostane „never“ (CIERNY pas hore) a dalsie prepinanie
   // nepomoze - pomoze len nacitanie stranky. Najviac raz za minutu.
   function poistka() {
+    cakanie = 0;
     if (!matchMedia('(display-mode: fullscreen)').matches) return;
     var ref = Math.max(screen.height, najviac[innerWidth] || 0);
     if (innerHeight >= ref - 20) return;
@@ -100,24 +101,42 @@ document.documentElement.lang = JAZYK_APPKY;
   // po pevnych 0,1 s padalo prave na tuto zmenu a okno zostalo v „never“ (cierny pas). Dnes:
   // po ukazani sa caka, kym sa vyska 0,3 s nemeni (najneskor 2 s), potom jedno prepnutie
   // a 0,8 s po nom poistka. Skrytie stranky cakanie zrusi.
-  var cakanie = 0, poslednaZmena = 0, zaciatok = 0;
+  // > PLATOBNE OKNO GOOGLE PLAY (24.12.2026): appku len prekryje - stranka ostane viditelna, takze
+  // > visibilitychange nepride, pride len blur a po zatvoreni focus; pas hore pritom moze ostat
+  // > (880 namiesto 914, namerane). Preto aj po focus, ale LEN po predoslom blur (pri nacitani by
+  // > prepnutie okno zaseklo) a BEZ poistky - nacitanie by zmazalo okno s podakovanim.
+  var cakanie = 0, poslednaZmena = 0, zaciatok = 0, prekryte = false, sPoistkou = true;
   window.addEventListener('resize', function () { poslednaZmena = Date.now(); });
   function cakajNaPokoj() {
     clearTimeout(cakanie);
+    cakanie = 0;
     if (document.visibilityState !== 'visible') return;
     var teraz = Date.now();
     if (teraz - poslednaZmena >= 300 || teraz - zaciatok >= 2000) {
       oprav();
-      cakanie = setTimeout(poistka, 800);
+      if (sPoistkou) cakanie = setTimeout(poistka, 800);
     } else {
       cakanie = setTimeout(cakajNaPokoj, 100);
     }
   }
   document.addEventListener('visibilitychange', function () {
     clearTimeout(cakanie);
+    cakanie = 0;
     if (document.visibilityState !== 'visible') return;
+    spustiOpravu(true);
+  });
+  function spustiOpravu(poist) {
+    clearTimeout(cakanie);
+    sPoistkou = poist;
+    prekryte = false;
     zaciatok = poslednaZmena = Date.now();
     cakanie = setTimeout(cakajNaPokoj, 300);
+  }
+  window.addEventListener('blur', function () { prekryte = true; });
+  window.addEventListener('focus', function () {
+    // navrat z ineho okna riesi visibilitychange (aj s poistkou) - jeho cakanie neprepisat
+    if (prekryte && document.visibilityState === 'visible' && !cakanie) spustiOpravu(false);
+    prekryte = false;
   });
   window.addEventListener('load', function () { setTimeout(zapamataj, 1000); });
 })();
@@ -2868,7 +2887,7 @@ document.documentElement.lang = JAZYK_APPKY;
     <input type="file" id="zalohaSubor" accept=".json,application/json" hidden>
     <!-- krok 8c - posledne a cervene (ako Zmazať pri ulozenej hre) -->
     <button id="vymazatVsetko" class="domovPolozka hraZmaz">Vymazať všetky údaje</button>
-    <div id="verzia" hidden>5e11af2 · 24.12.2026 13:10</div>
+    <div id="verzia" hidden>800e427 · 24.12.2026 15:01</div>
   </div>
 </div>
 <script>

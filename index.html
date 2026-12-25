@@ -484,6 +484,11 @@ document.documentElement.lang = JAZYK_APPKY;
   body[data-obrazovka="domov"] #menu.novaVerzia::after { content: ""; position: absolute;
     width: 11px; height: 11px; top: -5px; right: -5px; border-radius: 50%;
     background: var(--dobra); box-shadow: 0 0 0 2px var(--pozadie); }
+  /* Cervena bodka na domceku (25.12.2026, navrh pouzivatela): na domove caka vyzva #motorVyzva */
+  #domovTlacidlo.motorBodka { position: relative; }
+  #domovTlacidlo.motorBodka::after { content: ""; position: absolute;
+    width: 11px; height: 11px; top: -5px; right: -5px; border-radius: 50%;
+    background: #ff453a; box-shadow: 0 0 0 2px var(--pozadie); }   /* --zla (na text) bola ruzova */
   /* Vstupy do hier su podfarbene, aby sa dali najst na prvy pohlad - tri v ponuke ⋮ aj
      "Hrať na doske" v karte ulohy. Podfarbenie je priesvitne, nie plne: text si drzi
      farbu z okolia, takze pravidlo prezije aj zmenu podkladu pod nim. */
@@ -2891,7 +2896,7 @@ document.documentElement.lang = JAZYK_APPKY;
     <input type="file" id="zalohaSubor" accept=".json,application/json" hidden>
     <!-- krok 8c - posledne a cervene (ako Zmazať pri ulozenej hre) -->
     <button id="vymazatVsetko" class="domovPolozka hraZmaz">Vymazať všetky údaje</button>
-    <div id="verzia" hidden>60b91ef · 24.12.2026 15:31</div>
+    <div id="verzia" hidden>9d942e8 · 25.12.2026 11:09</div>
   </div>
 </div>
 <script>
@@ -9843,9 +9848,11 @@ let vyzvaSkryta = false;
 function obnovVyzvuMotora() {
   let v = 0;
   try { v = Number(localStorage.getItem(BALICEK_KEY)) || 0; } catch (e) { /* nic */ }
-  document.getElementById('motorVyzva').hidden = domovObal.hidden || vyzvaSkryta || !BALICEK ||
-    !OBNOVENA || !!nativnyPort || nativnyZlyhal || v < 3 || !nativnyPokusy ||
-    performance.now() - nativnyVolane < VYZVA_MS - 100;
+  const caka = !vyzvaSkryta && BALICEK && OBNOVENA && !nativnyPort && !nativnyZlyhal && v >= 3 &&
+    nativnyPokusy > 0 && performance.now() - nativnyVolane >= VYZVA_MS - 100;
+  document.getElementById('motorVyzva').hidden = domovObal.hidden || !caka;
+  // na ostatnych obrazovkach cervena bodka na domceku (25.12.2026)
+  document.getElementById('domovTlacidlo').classList.toggle('motorBodka', caka);
 }
 document.getElementById('motorObnovit').addEventListener('click', () => {
   location.href = 'intent:#Intent;action=app.chesschill.SPOJENIE;package=app.chesschill;S.nanovo=1;end';

@@ -2896,7 +2896,7 @@ document.documentElement.lang = JAZYK_APPKY;
     <input type="file" id="zalohaSubor" accept=".json,application/json" hidden>
     <!-- krok 8c - posledne a cervene (ako Zmazať pri ulozenej hre) -->
     <button id="vymazatVsetko" class="domovPolozka hraZmaz">Vymazať všetky údaje</button>
-    <div id="verzia" hidden>9d942e8 · 25.12.2026 11:09</div>
+    <div id="verzia" hidden>ccf8963 · 25.12.2026 12:00</div>
   </div>
 </div>
 <script>
@@ -9844,12 +9844,28 @@ if (BALICEK) document.addEventListener('pointerup', zavolajBalicek, true);
 // > Reštartovať aplikáciu necha balicek (verzia kanala 3, versionCode 4) spustit appku nanovo.
 // > Skryť ju skryje, kym stranka zije (rucny restart motor pripoji tiez - preto slovo reštart). Verziu si stranka pamata z posledneho spojenia - teraz ho nema.
 const VYZVA_MS = 3000, BALICEK_KEY = 'cc-balicek-verzia';
-let vyzvaSkryta = false;
+// > Stav vyzvy ('caka' / 'skryta') prezije aj obnovenie stranky potiahnutim (25.12.2026, hlasene:
+// > vyzva zmizla a vratila sa az po dalsom tuknuti). Zmaze ho pripojenie balicka; nove spustenie
+// > appky ma prazdny sessionStorage.
+const VYZVA_KEY = 'cc-motor-vyzva';
+let vyzvaStav = '';
+try { vyzvaStav = sessionStorage.getItem(VYZVA_KEY) || ''; } catch (e) { /* nic */ }
+function nastavVyzvu(s) {
+  if (s === vyzvaStav) return;
+  vyzvaStav = s;
+  try { if (s) sessionStorage.setItem(VYZVA_KEY, s); else sessionStorage.removeItem(VYZVA_KEY); }
+  catch (e) { /* nic */ }
+}
+if (BALICEK && vyzvaStav) setTimeout(obnovVyzvuMotora, VYZVA_MS);
 function obnovVyzvuMotora() {
+  if (nativnyPort) nastavVyzvu('');
   let v = 0;
   try { v = Number(localStorage.getItem(BALICEK_KEY)) || 0; } catch (e) { /* nic */ }
-  const caka = !vyzvaSkryta && BALICEK && OBNOVENA && !nativnyPort && !nativnyZlyhal && v >= 3 &&
-    nativnyPokusy > 0 && performance.now() - nativnyVolane >= VYZVA_MS - 100;
+  const teraz = performance.now();
+  const caka = vyzvaStav !== 'skryta' && BALICEK && OBNOVENA && !nativnyPort && !nativnyZlyhal && v >= 3 &&
+    (vyzvaStav === 'caka' ? teraz >= VYZVA_MS - 100       // po obnoveni: cas na pripojenie balicka
+      : nativnyPokusy > 0 && teraz - nativnyVolane >= VYZVA_MS - 100);
+  if (caka) nastavVyzvu('caka');
   document.getElementById('motorVyzva').hidden = domovObal.hidden || !caka;
   // na ostatnych obrazovkach cervena bodka na domceku (25.12.2026)
   document.getElementById('domovTlacidlo').classList.toggle('motorBodka', caka);
@@ -9858,7 +9874,7 @@ document.getElementById('motorObnovit').addEventListener('click', () => {
   location.href = 'intent:#Intent;action=app.chesschill.SPOJENIE;package=app.chesschill;S.nanovo=1;end';
 });
 document.getElementById('motorNeskor').addEventListener('click', () => {
-  vyzvaSkryta = true;
+  nastavVyzvu('skryta');
   obnovVyzvuMotora();
 });
 function overSpojenie() {

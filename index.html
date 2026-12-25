@@ -2904,7 +2904,7 @@ document.documentElement.lang = JAZYK_APPKY;
     <input type="file" id="zalohaSubor" accept=".json,application/json" hidden>
     <!-- krok 8c - posledne a cervene (ako Zmazať pri ulozenej hre) -->
     <button id="vymazatVsetko" class="domovPolozka hraZmaz">Vymazať všetky údaje</button>
-    <div id="verzia" hidden>270b02d · 25.12.2026 12:59</div>
+    <div id="verzia" hidden>ecd321c · 25.12.2026 13:10</div>
   </div>
 </div>
 <script>
@@ -7840,8 +7840,10 @@ function obnovTlacidloPokr(hra) {
     const p = liniaPokusu(hra, pokus);
     if (b._pre !== p) {
       b._pre = p;
-      b.disabled = false;
-      p.then((l) => { if (b._pre === p && !l) b.disabled = true; });
+      // > Vypnute, kym sa nevie, ci linia je (25.12.2026, hlasene - preblikavalo zo zapnuteho na
+      // > vypnute), ako ikona v Prechadzani (v404).
+      b.disabled = true;
+      p.then((l) => { if (b._pre === p && l) b.disabled = false; });
     }
   }
 }
@@ -12864,7 +12866,7 @@ function ulozDoHier(hra) {
   const dost = matPat || (hra.rezim === 'pocitac'
     ? n[z.partiaFarba] >= HRA_MIN_TAHOV : Math.max(n.w, n.b) >= HRA_MIN_TAHOV);
   const udaj = { typ: hra.koncovka ? 'koncovka' : hra.rezim, koncovka: hra.koncovka || undefined, moja: true, strana: hra.rezim === 'pocitac' ? z.partiaFarba : null,
-                 uroven: hra.rezim === 'pocitac' ? hra.partiaUroven : null,
+                 uroven: hra.rezim === 'pocitac' ? hra.partiaUroven : null, zPozicie: hra.zPozicie,
                  hraci: hra.rezim === 'dvaja' ? (hra.hraci || null) : null, zaklad, tahy,
                  plna: plnaText, koniec, vysledok: koniec ? (z.vysledok || '*') : '*',
                  koniecText: koniec ? (z.koniecText || '') : '' };
@@ -12915,6 +12917,7 @@ function ulozPartiu(hra) {
       tahy: z.tahy.slice(0, z.tahyKrok),
       hraci: hra.hraci || undefined,
       ulozena: hra.ulozenaId || undefined,     // zaznam v Ulozenych hrach (krok 4a)
+      zPozicie: hra.zPozicie,
     }));
   } catch { /* privatny rezim */ }
 }
@@ -12949,7 +12952,7 @@ function nacitajUlozenu(rezim) {
     return { rezim, farba: d.farba, uroven: d.uroven, otacat: d.otacat,
              otoc: d.otoc, zaklad, tahy: d.tahy,
              hraci: rezim === 'dvaja' ? platniHraci(d.hraci) : null,
-             koncovka: konc ? k : null,
+             koncovka: konc ? k : null, zPozicie: d.zPozicie,
              ulozena: typeof d.ulozena === 'string' ? d.ulozena : null };
   } catch { return null; }
 }
@@ -13215,7 +13218,7 @@ function navSpat() {
         const z = navPartiaZ;
         zacniPartiu({ rezim: z.typ === 'koncovka' ? 'pocitac' : z.typ, farba: z.strana, uroven: z.uroven,
                       hraci: z.hraci, otacat: z.typ === 'dvaja', zaklad: z.zaklad, tahy: z.tahy,
-                      koncovka: z.koncovka || null, ulozena: z.id,
+                      koncovka: z.koncovka || null, ulozena: z.id, zPozicie: z.zPozicie,
                       koniec: z.koniec ? { text: z.koniecText, vysledok: z.vysledok } : null });
         navPartiaHra = partiaKarta._hra;
       } else { chodDomov(); return true; }
@@ -13399,6 +13402,11 @@ function zacniPartiu(n) {
   hra.koncovka = n.koncovka || null; // Trénovať koncovky (7b): { id, r, fenPred, uvod }
   // zaznam v Ulozenych hrach - Pokračovať v hre pokracuje v tom istom (krok 4a)
   hra.ulozenaId = n.ulozena || null;
+  // > Hra proti pocitacu z vlozenej / zostavenej pozicie (25.12.2026): pocet tahov, ktorymi sa
+  // > zacala (0 = priamo FEN; z Analýzy pozície aj zahrane tahy), inak null - pre Skúsiť znova.
+  // > Starsie zaznamy pocet nemaju, tam staci iny zaklad nez zakladne postavenie.
+  hra.zPozicie = hra.rezim !== 'pocitac' || n.koncovka ? null
+    : Number.isInteger(n.zPozicie) ? n.zPozicie : zaklad !== ZAKLADNA_POZICIA ? 0 : null;
   hra.otacat = !!n.otacat;
   hra.tahy = [];
   hra.tahyKrok = 0;
@@ -13580,14 +13588,17 @@ function obnovKoniecHry(hra) {
     t.textContent = T(text);
     b.append(t);
   };
+  const vyhra = hra.vysledok === (hra.partiaFarba === 'w' ? '1-0' : '0-1');
   if (ukaz && hra.koncovka) {
-    const vyhra = hra.vysledok === (hra.partiaFarba === 'w' ? '1-0' : '0-1');
     const v = document.createElement('p');
     v.className = 'zadanieVeta' + (vyhra ? ' splnene' : '');
     v.textContent = T(vyhra ? 'Zadanie splnené.'
       : 'Zadanie nesplnené. Výsledok: ' + (hra.vysledok === '1/2-1/2' ? 'remíza' : 'prehra') + '.');
     b.append(v);
     if (!vyhra) tlac('Skúsiť znova', 'koniecZnova');
+  } else if (ukaz && hra.zPozicie !== null && !vyhra) {
+    // hra z vlozenej pozicie (25.12.2026, rozhodnutie pouzivatela) - ako koncovka, bez zadania
+    tlac('Skúsiť znova', 'koniecZnova');
   }
   if (ukaz && hra.ulozenaId) tlac('Vyhodnotiť hru', 'koniecVyh');
   b.hidden = !b.childNodes.length;
@@ -13602,6 +13613,10 @@ document.addEventListener('click', async (e) => {
   if (!hra || !hra.koniec) return;
   if (b.classList.contains('koniecZnova')) {
     if (hra.koncovka) spustiKoncovku(hra.koncovka, hra.partiaUroven);
+    else if (hra.zPozicie !== null) {
+      zacniPartiu({ rezim: 'pocitac', farba: hra.partiaFarba, uroven: hra.partiaUroven,
+                    zaklad: hra.zakladFen, tahy: hra.tahy.slice(0, hra.zPozicie), zPozicie: hra.zPozicie });
+    }
     return;
   }
   await hryRad;                      // zaznam sa mohol prave zapisovat
@@ -14095,7 +14110,8 @@ document.getElementById('partiaZacat').addEventListener('click', async () => {
   volbaFarbyHry = volba;              // sipka spat ju v okne vrati (12.12.2026)
   const farba = volba === '?' ? (Math.random() < 0.5 ? 'w' : 'b') : volba;
   silaHry = Number(partiaVyber.value) || 0;
-  zacniPartiu({ rezim: 'pocitac', farba, uroven: silaHry, zaklad, tahy });
+  zacniPartiu({ rezim: 'pocitac', farba, uroven: silaHry, zaklad, tahy,
+                zPozicie: tahy.length ? tahy.length : null });
 });
 
 partiaPokracovat.addEventListener('click', () => {
@@ -14105,7 +14121,10 @@ partiaPokracovat.addEventListener('click', () => {
   zavriZoznam();
   zacniPartiu({ rezim: d.koncovka ? 'pocitac' : d.rezim, farba: d.farba, uroven: d.uroven,
                otacat: d.otacat !== false, otoc: d.otoc,
-               zaklad: d.zaklad, tahy: d.tahy, hraci: d.hraci, koncovka: d.koncovka });
+               zaklad: d.zaklad, tahy: d.tahy, hraci: d.hraci, koncovka: d.koncovka,
+               // `ulozena` do 25.12.2026 chybalo - po Pokračovať v hre vznikla v Ulozenych
+               // hrach druha kopia tej istej hry
+               ulozena: d.ulozena, zPozicie: d.zPozicie });
 });
 
 // ---------- Trénovať koncovky - Náhodná koncovka (7b, 11.12.2026) ----------
@@ -14556,7 +14575,7 @@ function obnovHruPoAnalyze() {
   navAnalyzaHra = null;
   zacniPartiu({ rezim: h.rezim, farba: z.partiaFarba, uroven: h.partiaUroven, hraci: h.hraci,
                 otacat: h.otacat, otoc: h.otoc, zaklad: z.zakladFen, tahy: z.tahy.slice(0, z.tahyKrok),
-                koncovka: h.koncovka, ulozena: h.ulozenaId, bezStavu: true,
+                koncovka: h.koncovka, ulozena: h.ulozenaId, zPozicie: h.zPozicie, bezStavu: true,
                 koniec: z.koniec ? { text: z.koniecText, vysledok: z.vysledok } : null });
   const hra = partiaKarta._hra;
   for (const k of ['stav', 'krok', 'zvyraznene', 'koniec', 'koniecText', 'vysledok', 'historia',
@@ -16261,7 +16280,7 @@ function pokracujVUlozenej(z) {
   const tahy = tahyHry(z).filter(jeUciTah);
   zacniPartiu({ rezim: z.typ === 'koncovka' ? 'pocitac' : z.typ, farba: z.strana, uroven: z.uroven,
                 hraci: z.typ === 'dvaja' ? platniHraci(z.hraci) : null, otacat: z.typ === 'dvaja',
-                zaklad, tahy, koncovka: z.koncovka || null, ulozena: z.id });
+                zaklad, tahy, koncovka: z.koncovka || null, ulozena: z.id, zPozicie: z.zPozicie });
 }
 
 function otvorPonukuHry(li, z) {
